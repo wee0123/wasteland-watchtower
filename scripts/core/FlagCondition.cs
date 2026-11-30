@@ -85,6 +85,35 @@ public static class FlagCondition
         return flags.Numeric(key);
     }
 
+    /// <summary>
+    /// 条件不满足时，列出「缺什么物品、缺几个」。用于把选项置灰并提示（策划第 9 条）。
+    /// 只处理 item.xxx >= n 这一种写法，其余条件无法具名就返回空。
+    /// </summary>
+    public static List<string> MissingItems(string expr, Flags flags, Inventory? inv)
+    {
+        var res = new List<string>();
+        if (string.IsNullOrWhiteSpace(expr)) return res;
+
+        foreach (string atom in expr.Split(new[] { "且", "或" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string a = atom.Trim();
+            int pos = a.IndexOf(">=", StringComparison.Ordinal);
+            if (pos <= 0) continue;
+
+            string key = a[..pos].Trim();
+            if (!key.StartsWith("item.", StringComparison.Ordinal)) continue;
+            if (!int.TryParse(a[(pos + 2)..].Trim(), out int need)) continue;
+
+            string id = key[5..].Trim();
+            int have = inv?.Get(id) ?? 0;
+            if (have >= need) continue;
+
+            string name = ItemDb.Get(id)?.Name ?? id;
+            res.Add($"{name} ×{need - have}");
+        }
+        return res;
+    }
+
     /// <summary>文本变量插值：{key} 取 flags，{item.xxx} 取背包数量，缺失回退为空串。</summary>
     public static string Interpolate(string text, Flags flags, Inventory? inv = null)
     {

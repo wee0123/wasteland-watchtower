@@ -34,9 +34,22 @@ public class OptionDef
     [JsonPropertyName("text")] public string Text { get; set; } = "";
     [JsonPropertyName("target")] public string Target { get; set; } = "";
     [JsonPropertyName("condition")] public string Condition { get; set; } = "";
+    /// <summary>
+    /// true = 条件不满足时直接隐藏（剧情隐藏判定）；
+    /// false = 条件不满足时置灰并提示缺什么（缺物品门槛）。
+    /// </summary>
+    [JsonPropertyName("hide")] public bool HideWhenUnmet { get; set; }
     [JsonPropertyName("write")] public Dictionary<string, JsonElement> Write { get; set; } = new();
     [JsonPropertyName("give")] public List<string> Give { get; set; } = new();
     [JsonPropertyName("take")] public List<string> Take { get; set; } = new();
+}
+
+public class OptionEntry
+{
+    public OptionDef Option { get; set; } = new();
+    public bool Enabled { get; set; } = true;
+    /// <summary>不可选的原因，如「缺少 钥匙部件 ×1」。</summary>
+    public string Reason { get; set; } = "";
 }
 
 public class InteractableDef

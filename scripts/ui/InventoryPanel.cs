@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -6,7 +5,8 @@ using Godot;
 namespace Shouwang;
 
 /// <summary>
-/// 背包：只展示当前持有的任务物品。点背包按钮或 Esc 关闭，悬停物品出描述。
+/// 背包：左侧物品格子，右侧固定描述区（策划第 6 条）。
+/// 按钮或 B 键开关，Esc 关闭；悬停左侧格子时右侧显示对应描述。
 /// </summary>
 public partial class InventoryPanel : Control
 {
@@ -16,17 +16,19 @@ public partial class InventoryPanel : Control
     private Panel _panel = null!;
     private Control _grid = null!;
     private Label _empty = null!;
-    private Panel _tip = null!;
-    private Label _tipName = null!;
-    private Label _tipKind = null!;
-    private Label _tipDesc = null!;
+
+    private Panel _detail = null!;
+    private Label _detailName = null!;
+    private Label _detailKind = null!;
+    private Label _detailDesc = null!;
 
     private readonly Dictionary<string, Control> _slots = new();
-    private const int Cols = 4;
+
+    private const int Cols = 3;
     private const float SlotW = 236f;
-    private const float SlotH = 128f;
-    private const float Gap = 18f;
-    private const float GridX = 56f;
+    private const float SlotH = 118f;
+    private const float Gap = 16f;
+    private const float GridX = 44f;
     private const float GridY = 132f;
 
     public override void _Ready()
@@ -48,20 +50,24 @@ public partial class InventoryPanel : Control
 
         _panel = new Panel
         {
-            Position = new Vector2(310, 150),
-            Size = new Vector2(1300, 780),
+            Position = new Vector2(250, 150),
+            Size = new Vector2(1420, 780),
             MouseFilter = MouseFilterEnum.Stop,
         };
         _panel.AddThemeStyleboxOverride("panel",
             UiTheme.Panel(new Color(0.06f, 0.07f, 0.09f, 0.99f), new Color(0.45f, 0.58f, 0.70f, 0.65f), 8));
         AddChild(_panel);
 
-        var title = new Label { Text = "背包", Position = new Vector2(56, 34) };
+        var title = new Label { Text = "背包", Position = new Vector2(44, 30) };
         title.AddThemeFontSizeOverride("font_size", 36);
         title.AddThemeColorOverride("font_color", new Color(0.90f, 0.92f, 0.95f));
         _panel.AddChild(title);
 
-        var sub = new Label { Text = "任务物品　·　悬停查看描述　·　Esc 关闭", Position = new Vector2(56, 84) };
+        var sub = new Label
+        {
+            Text = "任务物品　·　悬停查看描述　·　Esc 关闭",
+            Position = new Vector2(44, 80),
+        };
         sub.AddThemeFontSizeOverride("font_size", 17);
         sub.AddThemeColorOverride("font_color", new Color(0.50f, 0.56f, 0.62f));
         _panel.AddChild(sub);
@@ -72,62 +78,74 @@ public partial class InventoryPanel : Control
         _empty = new Label
         {
             Text = "还没有获得任何东西。",
-            Position = new Vector2(56, 160),
+            Position = new Vector2(GridX + 8, GridY + 10),
             Visible = false,
         };
         _empty.AddThemeFontSizeOverride("font_size", 22);
         _empty.AddThemeColorOverride("font_color", new Color(0.48f, 0.52f, 0.58f));
         _panel.AddChild(_empty);
 
-        BuildTooltip();
+        BuildDetail();
     }
 
-    private void BuildTooltip()
+    private void BuildDetail()
     {
-        _tip = new Panel
+        _detail = new Panel
         {
-            Size = new Vector2(440, 190),
-            Visible = false,
+            Position = new Vector2(820, 108),
+            Size = new Vector2(556, 640),
             MouseFilter = MouseFilterEnum.Ignore,
-            ZIndex = 5,
         };
-        _tip.AddThemeStyleboxOverride("panel",
-            UiTheme.Panel(new Color(0.10f, 0.11f, 0.14f, 0.99f), new Color(0.62f, 0.68f, 0.76f, 0.75f), 6));
-        AddChild(_tip);
+        _detail.AddThemeStyleboxOverride("panel",
+            UiTheme.Panel(new Color(0.09f, 0.10f, 0.13f, 1f), new Color(0.32f, 0.39f, 0.47f, 0.85f), 6));
+        _panel.AddChild(_detail);
 
-        _tipName = new Label { Position = new Vector2(18, 14) };
-        _tipName.AddThemeFontSizeOverride("font_size", 24);
-        _tipName.AddThemeColorOverride("font_color", new Color(0.92f, 0.88f, 0.72f));
-        _tip.AddChild(_tipName);
-
-        _tipKind = new Label { Position = new Vector2(18, 50) };
-        _tipKind.AddThemeFontSizeOverride("font_size", 16);
-        _tipKind.AddThemeColorOverride("font_color", new Color(0.55f, 0.63f, 0.70f));
-        _tip.AddChild(_tipKind);
-
-        _tipDesc = new Label
+        _detailName = new Label
         {
-            Position = new Vector2(18, 82),
-            Size = new Vector2(404, 96),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = "",
+            Position = new Vector2(28, 24),
+            Size = new Vector2(500, 40),
+            MouseFilter = MouseFilterEnum.Ignore,
+            ClipText = true,
         };
-        _tipDesc.AddThemeFontSizeOverride("font_size", 18);
-        _tipDesc.AddThemeColorOverride("font_color", new Color(0.84f, 0.87f, 0.90f));
-        _tip.AddChild(_tipDesc);
+        _detailName.AddThemeFontSizeOverride("font_size", 28);
+        _detailName.AddThemeColorOverride("font_color", new Color(0.94f, 0.89f, 0.72f));
+        _detail.AddChild(_detailName);
+
+        _detailKind = new Label
+        {
+            Text = "",
+            Position = new Vector2(28, 70),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _detailKind.AddThemeFontSizeOverride("font_size", 17);
+        _detailKind.AddThemeColorOverride("font_color", new Color(0.55f, 0.63f, 0.70f));
+        _detail.AddChild(_detailKind);
+
+        var rule = new ColorRect
+        {
+            Color = new Color(0.28f, 0.34f, 0.40f, 0.8f),
+            Position = new Vector2(28, 106),
+            Size = new Vector2(500, 2),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _detail.AddChild(rule);
+
+        _detailDesc = new Label
+        {
+            Text = "",
+            Position = new Vector2(28, 126),
+            Size = new Vector2(500, 480),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            VerticalAlignment = VerticalAlignment.Top,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _detailDesc.AddThemeFontSizeOverride("font_size", 20);
+        _detailDesc.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.90f));
+        _detail.AddChild(_detailDesc);
     }
 
     public bool IsOpen => Visible;
-
-    /// <summary>调试用：强制显示某个物品的悬停描述（截图验证 tooltip）。</summary>
-    public void ShowTipForDebug(string itemId)
-    {
-        if (!_slots.TryGetValue(itemId, out Control? slot)) return;
-        ItemDef? def = ItemDb.Get(itemId) ?? _chapter?.Item(itemId);
-        if (def == null) return;
-        // 刚 Rebuild 完还没走布局，GlobalPosition 不可靠，按父子偏移算绝对位置
-        Vector2 pos = _panel.Position + _grid.Position + slot.Position;
-        ShowTip(def, _inv?.Get(itemId) ?? 0, pos);
-    }
 
     public void Configure(ChapterData chapter, Inventory inv)
     {
@@ -144,7 +162,6 @@ public partial class InventoryPanel : Control
             child.QueueFree();
         }
         _slots.Clear();
-        _tip.Visible = false;
 
         if (_chapter == null || _inv == null) return;
 
@@ -154,7 +171,7 @@ public partial class InventoryPanel : Control
         foreach (string id in ids)
         {
             ItemDef? def = ItemDb.Get(id) ?? _chapter.Item(id);
-            if (def == null) continue;      // 数据里没定义的物品不展示
+            if (def == null) continue;
             any = true;
 
             int col = i % Cols;
@@ -165,6 +182,20 @@ public partial class InventoryPanel : Control
         }
 
         _empty.Visible = !any;
+
+        // 默认选中第一件，右侧不留空
+        if (any)
+        {
+            string first = ids.First(id => (ItemDb.Get(id) ?? _chapter.Item(id)) != null);
+            ItemDef? def = ItemDb.Get(first) ?? _chapter.Item(first);
+            if (def != null) ShowDetail(def, _inv.Get(first));
+        }
+        else
+        {
+            _detailName.Text = "";
+            _detailKind.Text = "";
+            _detailDesc.Text = "背包是空的。";
+        }
     }
 
     private Control BuildSlot(ItemDef def, int count, Vector2 pos)
@@ -181,8 +212,8 @@ public partial class InventoryPanel : Control
         var icon = new ColorRect
         {
             Color = KindColor(def.Kind),
-            Position = new Vector2(16, 20),
-            Size = new Vector2(56, 56),
+            Position = new Vector2(14, 18),
+            Size = new Vector2(52, 52),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         slot.AddChild(icon);
@@ -190,21 +221,21 @@ public partial class InventoryPanel : Control
         var badge = new Label
         {
             Text = KindMark(def.Kind),
-            Position = new Vector2(16, 20),
-            Size = new Vector2(56, 56),
+            Position = new Vector2(14, 18),
+            Size = new Vector2(52, 52),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        badge.AddThemeFontSizeOverride("font_size", 22);
+        badge.AddThemeFontSizeOverride("font_size", 20);
         badge.AddThemeColorOverride("font_color", new Color(0.08f, 0.09f, 0.11f));
         slot.AddChild(badge);
 
         var name = new Label
         {
             Text = def.Name,
-            Position = new Vector2(84, 22),
-            Size = new Vector2(SlotW - 96, 34),
+            Position = new Vector2(78, 20),
+            Size = new Vector2(SlotW - 90, 32),
             MouseFilter = MouseFilterEnum.Ignore,
             ClipText = true,
         };
@@ -215,32 +246,42 @@ public partial class InventoryPanel : Control
         var kind = new Label
         {
             Text = $"{KindLabel(def.Kind)}　×{count}",
-            Position = new Vector2(84, 58),
+            Position = new Vector2(78, 56),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         kind.AddThemeFontSizeOverride("font_size", 16);
         kind.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.70f));
         slot.AddChild(kind);
 
-        slot.MouseEntered += () => ShowTip(def, count, slot.GlobalPosition);
-        slot.MouseExited += () => _tip.Visible = false;
+        slot.MouseEntered += () =>
+        {
+            ShowDetail(def, count);
+            slot.AddThemeStyleboxOverride("panel",
+                UiTheme.Panel(new Color(0.16f, 0.19f, 0.23f, 1f), new Color(0.86f, 0.72f, 0.40f, 0.95f), 6));
+        };
+        slot.MouseExited += () =>
+        {
+            slot.AddThemeStyleboxOverride("panel",
+                UiTheme.Panel(new Color(0.11f, 0.13f, 0.16f, 1f), new Color(0.34f, 0.42f, 0.50f, 0.8f), 6));
+        };
+
         _slots[def.Id] = slot;
         return slot;
     }
 
-    private void ShowTip(ItemDef def, int count, Vector2 global)
+    private void ShowDetail(ItemDef def, int count)
     {
-        _tipName.Text = def.Name;
-        _tipKind.Text = $"{KindLabel(def.Kind)}　持有 {count}";
-        _tipDesc.Text = string.IsNullOrEmpty(def.Desc) ? "（暂无描述）" : def.Desc;
+        _detailName.Text = def.Name;
+        _detailKind.Text = $"{KindLabel(def.Kind)}　持有 {count}";
+        _detailDesc.Text = string.IsNullOrEmpty(def.Desc) ? "（暂无描述）" : def.Desc;
+    }
 
-        // 贴在被悬停格子的上方，超出上边界就放到下方
-        var tipPos = new Vector2(global.X + 20, global.Y - 200);
-        if (tipPos.Y < 160) tipPos.Y = global.Y + SlotH + 10;
-        tipPos.X = Mathf.Min(tipPos.X, 1920 - 460);
-        _tip.Position = tipPos;
-        _tip.Visible = true;
-        _tip.MoveToFront();
+    /// <summary>调试用：让右侧固定展示某件物品（截图验证）。</summary>
+    public void SelectForDebug(string itemId)
+    {
+        ItemDef? def = ItemDb.Get(itemId) ?? _chapter?.Item(itemId);
+        if (def == null) return;
+        ShowDetail(def, _inv?.Get(itemId) ?? 0);
     }
 
     public void Toggle()
@@ -251,17 +292,9 @@ public partial class InventoryPanel : Control
             Rebuild();
             MoveToFront();
         }
-        else
-        {
-            _tip.Visible = false;
-        }
     }
 
-    public void Close()
-    {
-        Visible = false;
-        _tip.Visible = false;
-    }
+    public void Close() => Visible = false;
 
     private static Color KindColor(string kind) => kind switch
     {

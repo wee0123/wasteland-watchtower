@@ -23,7 +23,7 @@ public partial class StoryBox : Control
     private Button _catcher = null!;
 
     private readonly List<(string speaker, string text)> _pages = new();
-    private List<OptionDef>? _options;
+    private List<OptionEntry>? _options;
     private Action? _onDone;
     private Action<string>? _onPick;
     private int _index;
@@ -145,7 +145,7 @@ public partial class StoryBox : Control
         Start(list, null, null, onDone);
     }
 
-    public void ShowOptions(string title, List<OptionDef> options, Action<string> onPick, Action? onDone = null)
+    public void ShowOptions(string title, List<OptionEntry> options, Action<string> onPick, Action? onDone = null)
     {
         var list = string.IsNullOrWhiteSpace(title)
             ? new List<(string, string)>()
@@ -153,7 +153,7 @@ public partial class StoryBox : Control
         Start(list, options, onPick, onDone ?? (() => { }));
     }
 
-    private void Start(List<(string, string)> pages, List<OptionDef>? options,
+    private void Start(List<(string, string)> pages, List<OptionEntry>? options,
                        Action<string>? onPick, Action onDone)
     {
         _pages.Clear();
@@ -219,6 +219,9 @@ public partial class StoryBox : Control
         }
     }
 
+    /// <summary>调试用：等价于点击一次（补全打字 / 翻页 / 出选项）。</summary>
+    public void DebugAdvance() => Advance();
+
     private void Advance()
     {
         if (!Visible) return;
@@ -255,18 +258,27 @@ public partial class StoryBox : Control
         _hint.Visible = false;
         _choiceBox.Visible = true;
 
-        foreach (OptionDef opt in _options!)
+        Button? firstEnabled = null;
+
+        foreach (OptionEntry entry in _options!)
         {
+            OptionDef opt = entry.Option;
+
+            var row = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", 4);
+            _choiceBox.AddChild(row);
             var btn = new Button
             {
                 Text = opt.Text,
                 CustomMinimumSize = new Vector2(860, 60),
                 Alignment = HorizontalAlignment.Left,
-                MouseFilter = MouseFilterEnum.Stop,
-                FocusMode = FocusModeEnum.None,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = MouseFilterEnum.Stop,
+                FocusMode = entry.Enabled ? FocusModeEnum.All : FocusModeEnum.None,
+                Disabled = !entry.Enabled,
             };
             btn.AddThemeFontSizeOverride("font_size", 22);
+
             var style = new StyleBoxFlat
             {
                 BgColor = new Color(0.10f, 0.13f, 0.17f, 0.94f),
@@ -277,14 +289,57 @@ public partial class StoryBox : Control
             style.SetContentMarginAll(16);
             btn.AddThemeStyleboxOverride("normal", style);
 
+            var focusStyle = (StyleBoxFlat)style.Duplicate();
+            focusStyle.BgColor = new Color(0.18f, 0.24f, 0.30f, 0.98f);
+            focusStyle.BorderColor = new Color(0.92f, 0.80f, 0.48f, 0.95f);
+            focusStyle.SetBorderWidthAll(2);
+            btn.AddThemeStyleboxOverride("hover", focusStyle);
+            btn.AddThemeStyleboxOverride("focus", focusStyle);
+
+            // 按钮先入 row，缺物品提示才能显示在它下方
+            row.AddChild(btn);
+
+            // 不可选：置灰 + 下方提示缺什么（策划第 9 条）
+            if (!entry.Enabled)
+            {
+                btn.AddThemeColorOverride("font_disabled_color", new Color(0.42f, 0.45f, 0.50f));
+                var disabled = new StyleBoxFlat
+                {
+                    BgColor = new Color(0.08f, 0.09f, 0.11f, 0.85f),
+                    BorderColor = new Color(0.24f, 0.27f, 0.31f, 0.8f),
+                };
+                disabled.SetBorderWidthAll(1);
+                disabled.SetCornerRadiusAll(4);
+                disabled.SetContentMarginAll(16);
+                btn.AddThemeStyleboxOverride("disabled", disabled);
+
+                if (!string.IsNullOrEmpty(entry.Reason))
+                {
+                    var why = new Label
+                    {
+                        Text = "　↳ " + entry.Reason,
+                        MouseFilter = MouseFilterEnum.Ignore,
+                    };
+                    why.AddThemeFontSizeOverride("font_size", 17);
+                    why.AddThemeColorOverride("font_color", new Color(0.62f, 0.52f, 0.40f));
+                    row.AddChild(why);
+                }
+            }
+            else
+            {
+                firstEnabled ??= btn;
+            }
+
             string id = opt.Id;
             btn.Pressed += () =>
             {
                 Close();
                 _onPick?.Invoke(id);
             };
-            _choiceBox.AddChild(btn);
         }
+
+        // 键盘：上下键在选项间移动，回车/空格确认（策划第 3 条）
+        firstEnabled?.CallDeferred(Control.MethodName.GrabFocus);
     }
 
     private void Finish()

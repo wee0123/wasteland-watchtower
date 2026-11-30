@@ -24,6 +24,7 @@ public partial class GameScreen : Control
     private InventoryPanel _bag = null!;
     private ConfirmPanel _confirm = null!;
     private TransitionLayer _transition = null!;
+    private ToastLayer _toast = null!;
     private Control _endingPanel = null!;
     private Label _endingTitle = null!;
     private Label _endingSub = null!;
@@ -87,6 +88,9 @@ public partial class GameScreen : Control
 
         _transition = new TransitionLayer();
         AddChild(_transition);
+
+        _toast = new ToastLayer();
+        AddChild(_toast);
 
         var bagBtn = new Button
         {
@@ -238,16 +242,17 @@ public partial class GameScreen : Control
             _story.ShowDialogue(InterpLines(lines), _chapter.CharName, () => _runner.Continue());
         };
 
-        _runner.OnOptions = (node, options) =>
+        _runner.OnOptions = (node, entries) =>
         {
             if (_smoke)
             {
                 SmokeNode(node);
-                GD.Print($"       选项 → {options[0].Id}");
-                _runner.Choose(options[0].Id);
+                OptionEntry pick = entries.Find(e => e.Enabled) ?? entries[0];
+                GD.Print($"       选项 → {pick.Option.Id}");
+                _runner.Choose(pick.Option.Id);
                 return;
             }
-            ShowOptionsNode(node, options);
+            ShowOptionsNode(node, entries);
         };
 
         _runner.OnEnterLocation = node =>
@@ -295,6 +300,12 @@ public partial class GameScreen : Control
             _lastCheckpoint = cp;
             SaveNow(cp);
             _console?.Print($"[检查点] {cp}");
+        };
+
+        _runner.OnItemGained = (id, count) =>
+        {
+            string name = ItemDb.Get(id)?.Name ?? id;
+            _toast?.ShowToast($"获得　{name}" + (count > 1 ? $" ×{count}" : ""));
         };
     }
 
@@ -375,6 +386,15 @@ public partial class GameScreen : Control
         ShowEnding(node);
     }
 
+    /// <summary>调试用：推进对话一次（补全打字或翻页）。</summary>
+    public void DebugAdvanceStory() => _story.DebugAdvance();
+
+    /// <summary>调试用：切到第二章。</summary>
+    public void EnterCh2ForDebug() => LoadChapter("chap-2-tower");
+
+    /// <summary>调试用：弹一条获得物品提示。</summary>
+    public void ShowToastForDebug(string text) => _toast?.ShowToast(text);
+
     /// <summary>调试用：塞几个示例物品并打开背包。</summary>
     public void ShowBagForDebug()
     {
@@ -382,9 +402,8 @@ public partial class GameScreen : Control
             _inventory.Add(id);
         _bag.Configure(_chapter, _inventory);
         if (!_bag.IsOpen) _bag.Toggle();
-        _bag.ShowTipForDebug("key_part");
+        _bag.SelectForDebug("key_part");
     }
-
     /// <summary>调试用：报告关键控件的实际尺寸（锚点算错会变成 0）。</summary>
     public string DebugUiSizes()
         => $"screen={Size} story={_story.Size} catcher={_story.CatcherSize} ending={_endingPanel.Size} map={_map.Size}";
@@ -482,22 +501,22 @@ public partial class GameScreen : Control
         GD.Print($"[node] {node.Id}（{node.Type}）{node.Title}");
     }
 
-    private void ShowOptionsNode(NodeDef node, List<OptionDef> options)
+    private void ShowOptionsNode(NodeDef node, List<OptionEntry> entries)
     {
         _walk.Active = false;
-        _story.ShowOptions(node.Title, options, id =>
+        _story.ShowOptions(node.Title, entries, id =>
         {
             if (!string.IsNullOrEmpty(node.Confirm))
             {
-                OptionDef? opt = options.Find(o => o.Id == id);
-                string label = opt?.Text ?? id;
+                OptionEntry? chosen = entries.Find(e => e.Option.Id == id);
+                string label = chosen?.Option.Text ?? id;
                 _confirm.Ask(node.Title, $"{node.Confirm}\n\n你的选择：{label}",
                     () =>
                     {
                         _confirmedNodes.Add(node.Id);
                         _runner.Choose(id);
                     },
-                    () => ShowOptionsNode(node, options));
+                    () => ShowOptionsNode(node, entries));
                 return;
             }
             _runner.Choose(id);

@@ -656,13 +656,15 @@
           "id": "opt-use-shelter",
           "text": "用从避难所带出的电池",
           "target": "ch2-ending-matchstick",
-          "condition": "energy_from_shelter"
+          "condition": "energy_from_shelter",
+          "hide": true
         },
         {
           "id": "opt-use-self",
           "text": "用自己体内的能源",
           "target": "ch2-ending-immolation",
-          "condition": "!energy_from_shelter"
+          "condition": "!energy_from_shelter",
+          "hide": true
         }
       ]
     },
@@ -716,13 +718,15 @@
           "id": "opt-knows",
           "text": "（你已看懂了这座塔）",
           "target": "ch2-ending-lonelamp",
-          "condition": "knows_mechanism"
+          "condition": "knows_mechanism",
+          "hide": true
         },
         {
           "id": "opt-unknown",
           "text": "（你始终没弄懂它）",
           "target": "ch2-ending-coward",
-          "condition": "!knows_mechanism"
+          "condition": "!knows_mechanism",
+          "hide": true
         }
       ]
     },

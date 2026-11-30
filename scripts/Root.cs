@@ -93,6 +93,12 @@ public partial class Root : Control
             return;
         }
 
+        if (IsArg("--shot2"))
+        {
+            _ = Shot2();
+            return;
+        }
+
         if (IsArg("--map"))
         {
             StartGame(false);
@@ -324,6 +330,26 @@ public partial class Root : Control
     {
         await ToSignal(GetTree().CreateTimer(3.0), Timer.SignalName.Timeout);
         GD.Print("[fade] quit");
+        GetTree().Quit();
+    }
+
+    private async Task Shot2()
+    {
+        StartGame(false);
+        _game?.EnterCh2ForDebug();
+        _game?.JumpTo("ch2-girl");
+
+        await ToSignal(GetTree().CreateTimer(0.35), Timer.SignalName.Timeout);
+        _game?.DebugAdvanceStory();      // 补全当前页打字
+        await ToSignal(GetTree().CreateTimer(0.15), Timer.SignalName.Timeout);
+        _game?.DebugAdvanceStory();      // 翻页 → 出选项
+        await ToSignal(GetTree().CreateTimer(0.30), Timer.SignalName.Timeout);
+        _game?.ShowToastForDebug("获得　抗辐射药");
+        await ToSignal(GetTree().CreateTimer(0.35), Timer.SignalName.Timeout);
+
+        Image img = GetViewport().GetTexture().GetImage();
+        Error err = img.SavePng("res://.shot.png");
+        GD.Print($"[shot] shot2 err={err} {img.GetWidth()}x{img.GetHeight()}");
         GetTree().Quit();
     }
 

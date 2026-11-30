@@ -20,10 +20,12 @@ public class ChapterRunner
 
     public Action<NodeDef, List<string>>? OnText;
     public Action<NodeDef, List<LineDef>>? OnDialogue;
-    public Action<NodeDef, List<OptionDef>>? OnOptions;
+    public Action<NodeDef, List<OptionEntry>>? OnOptions;
     public Action<NodeDef>? OnEnterLocation;
     public Action<NodeDef, string>? OnEnding;
     public Action<string>? OnCheckpoint;
+    /// <summary>获得物品（用于屏幕中央的提示条）。</summary>
+    public Action<string, int>? OnItemGained;
 
     private string _pendingNext = "";
     private NodeDef? _pendingLocation;
@@ -82,19 +84,20 @@ public class ChapterRunner
                 break;
 
             case "decision":
-                List<OptionDef> opts = AvailableOptions(node);
-                if (opts.Count == 0)
+                List<OptionEntry> entries = OptionsFor(node);
+                List<OptionEntry> usable = entries.Where(e => e.Enabled).ToList();
+                if (usable.Count == 0)
                 {
                     GD.PushError($"[Runner] 决策节点 {node.Id} 没有可用选项");
                     return;
                 }
-                // 只剩一个选项时说明这是隐藏判定（文档 7 节：读状态而非让玩家选），直接落定
-                if (opts.Count == 1)
+                // 过滤掉隐藏判定后只剩一个可用选项 → 直接落定，不打扰玩家
+                if (entries.Count == 1 && usable.Count == 1)
                 {
-                    Choose(opts[0].Id);
+                    Choose(usable[0].Option.Id);
                     return;
                 }
-                OnOptions?.Invoke(node, opts);
+                OnOptions?.Invoke(node, entries);
                 break;
 
             case "location":
@@ -168,13 +171,37 @@ public class ChapterRunner
     private void ApplyItems(List<string> give, List<string> take)
     {
         if (give != null)
-            foreach (string id in give) Inventory.Add(id);
+            foreach (string id in give)
+            {
+                Inventory.Add(id);
+                OnItemGained?.Invoke(id, 1);
+            }
         if (take != null)
             foreach (string id in take) Inventory.Remove(id);
     }
 
     public List<OptionDef> AvailableOptions(NodeDef node)
         => node.Options.Where(o => FlagCondition.Evaluate(o.Condition, Flags, Inventory)).ToList();
+
+    /// <summary>选项 + 是否可选 + 不可选的原因（缺物品时置灰用）。</summary>
+    public List<OptionEntry> OptionsFor(NodeDef node)
+    {
+        var list = new List<OptionEntry>();
+        foreach (OptionDef o in node.Options)
+        {
+            bool ok = FlagCondition.Evaluate(o.Condition, Flags, Inventory);
+            if (!ok && o.HideWhenUnmet) continue;   // 隐藏判定：不出现
+
+            string reason = "";
+            if (!ok)
+            {
+                List<string> missing = FlagCondition.MissingItems(o.Condition, Flags, Inventory);
+                reason = missing.Count > 0 ? "缺少 " + string.Join("、", missing) : "条件未满足";
+            }
+            list.Add(new OptionEntry { Option = o, Enabled = ok, Reason = reason });
+        }
+        return list;
+    }
 
     public void Choose(string optionId)
     {
