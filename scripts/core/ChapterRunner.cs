@@ -13,6 +13,7 @@ public class ChapterRunner
 {
     public ChapterData Chapter { get; }
     public Flags Flags { get; }
+    public Inventory Inventory { get; }
     public NodeDef? Current { get; private set; }
     public NodeDef? CurrentLocation { get; private set; }
     public bool Finished { get; private set; }
@@ -28,10 +29,11 @@ public class ChapterRunner
     private NodeDef? _pendingLocation;
     private readonly HashSet<string> _visitedLocations = new();
 
-    public ChapterRunner(ChapterData chapter, Flags flags)
+    public ChapterRunner(ChapterData chapter, Flags flags, Inventory inventory)
     {
         Chapter = chapter;
         Flags = flags;
+        Inventory = inventory;
     }
 
     public void Start()
@@ -57,6 +59,7 @@ public class ChapterRunner
 
         // 任何节点都可以带 write（事件节点的效果写在节点上，蝴蝶效应同理）
         if (node.Write.Count > 0) Flags.ApplyPatch(node.Write);
+        ApplyItems(node.Give, node.Take);
 
         switch (node.Type)
         {
@@ -83,6 +86,12 @@ public class ChapterRunner
                 if (opts.Count == 0)
                 {
                     GD.PushError($"[Runner] 决策节点 {node.Id} 没有可用选项");
+                    return;
+                }
+                // 只剩一个选项时说明这是隐藏判定（文档 7 节：读状态而非让玩家选），直接落定
+                if (opts.Count == 1)
+                {
+                    Choose(opts[0].Id);
                     return;
                 }
                 OnOptions?.Invoke(node, opts);
@@ -155,8 +164,17 @@ public class ChapterRunner
         if (CurrentLocation != null) OnEnterLocation?.Invoke(CurrentLocation);
     }
 
+    /// <summary>节点/选项上的给物与取物。同一个 id 写多次就是多件。</summary>
+    private void ApplyItems(List<string> give, List<string> take)
+    {
+        if (give != null)
+            foreach (string id in give) Inventory.Add(id);
+        if (take != null)
+            foreach (string id in take) Inventory.Remove(id);
+    }
+
     public List<OptionDef> AvailableOptions(NodeDef node)
-        => node.Options.Where(o => FlagCondition.Evaluate(o.Condition, Flags)).ToList();
+        => node.Options.Where(o => FlagCondition.Evaluate(o.Condition, Flags, Inventory)).ToList();
 
     public void Choose(string optionId)
     {
@@ -171,6 +189,7 @@ public class ChapterRunner
 
         // 文档要求：先写状态，再播蝴蝶效应，最后跳转。不允许先跳后写。
         Flags.ApplyPatch(opt.Write);
+        ApplyItems(opt.Give, opt.Take);
 
         if (!string.IsNullOrEmpty(opt.Target)) EnterNode(opt.Target);
         else GoNext(node);
@@ -181,7 +200,7 @@ public class ChapterRunner
     {
         if (it.Once && !string.IsNullOrEmpty(it.SetFlag) && Flags.GetBool(it.SetFlag))
             return false;
-        if (!FlagCondition.Evaluate(it.Condition, Flags))
+        if (!FlagCondition.Evaluate(it.Condition, Flags, Inventory))
             return false;
 
         if (!string.IsNullOrEmpty(it.SetFlag)) Flags.SetBool(it.SetFlag, true);
@@ -194,7 +213,7 @@ public class ChapterRunner
     {
         if (CurrentLocation == null) return new List<InteractableDef>();
         return CurrentLocation.Interactables
-            .Where(it => FlagCondition.Evaluate(it.Condition, Flags))
+            .Where(it => FlagCondition.Evaluate(it.Condition, Flags, Inventory))
             .Where(it => !(it.Once && !string.IsNullOrEmpty(it.SetFlag) && Flags.GetBool(it.SetFlag)))
             .ToList();
     }

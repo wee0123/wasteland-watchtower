@@ -35,6 +35,8 @@ public class OptionDef
     [JsonPropertyName("target")] public string Target { get; set; } = "";
     [JsonPropertyName("condition")] public string Condition { get; set; } = "";
     [JsonPropertyName("write")] public Dictionary<string, JsonElement> Write { get; set; } = new();
+    [JsonPropertyName("give")] public List<string> Give { get; set; } = new();
+    [JsonPropertyName("take")] public List<string> Take { get; set; } = new();
 }
 
 public class InteractableDef
@@ -62,7 +64,11 @@ public class NodeDef
     [JsonPropertyName("lines")] public List<LineDef> Lines { get; set; } = new();
     [JsonPropertyName("options")] public List<OptionDef> Options { get; set; } = new();
     [JsonPropertyName("write")] public Dictionary<string, JsonElement> Write { get; set; } = new();
+    [JsonPropertyName("give")] public List<string> Give { get; set; } = new();
+    [JsonPropertyName("take")] public List<string> Take { get; set; } = new();
     [JsonPropertyName("next")] public string Next { get; set; } = "";
+    /// <summary>本章结束、跳入下一章时填章节 id。</summary>
+    [JsonPropertyName("next_chapter")] public string NextChapter { get; set; } = "";
     [JsonPropertyName("interactables")] public List<InteractableDef> Interactables { get; set; } = new();
     [JsonPropertyName("checkpoint")] public string Checkpoint { get; set; } = "";
     /// <summary>非空表示进入该节点前要二次确认（不可逆点）。</summary>
@@ -84,6 +90,7 @@ public class ChapterData
     [JsonPropertyName("start")] public string Start { get; set; } = "";
     [JsonPropertyName("characters")] public Dictionary<string, CharacterDef> Characters { get; set; } = new();
     [JsonPropertyName("locations")] public Dictionary<string, LocationDef> Locations { get; set; } = new();
+    [JsonPropertyName("items")] public Dictionary<string, ItemDef> Items { get; set; } = new();
     [JsonPropertyName("flags")] public JsonElement Flags { get; set; }
     [JsonPropertyName("nodes")] public List<NodeDef> Nodes { get; set; } = new();
 
@@ -110,6 +117,9 @@ public class ChapterData
 
     public LocationDef? Location(string id)
         => !string.IsNullOrEmpty(id) && Locations.TryGetValue(id, out LocationDef? l) ? l : null;
+
+    public ItemDef? Item(string id)
+        => !string.IsNullOrEmpty(id) && Items.TryGetValue(id, out ItemDef? i) ? i : null;
 
     public static ChapterData Load(string path)
     {

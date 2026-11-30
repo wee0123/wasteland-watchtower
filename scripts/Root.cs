@@ -32,6 +32,20 @@ public partial class Root : Control
             return;
         }
 
+        if (IsArg("--smoke-link"))
+        {
+            StartGame(false);
+            _game?.RunSmoke(null, false, "ch1-part1-end");
+            return;
+        }
+
+        if (IsArg("--smoke2"))
+        {
+            StartGame(false);
+            _game?.RunSmoke("chap-2-tower", IsArg("--grant"));
+            return;
+        }
+
         if (IsArg("--smoke"))
         {
             StartGame(false);
@@ -262,6 +276,11 @@ public partial class Root : Control
         _game?.ShowMapForDebug();
         await Settle(0.25f);
         SaveShot(dir, "auto_04_map");
+        _game?.CloseOverlaysForDebug();
+
+        _game?.ShowBagForDebug();
+        await Settle(0.25f);
+        SaveShot(dir, "auto_09_bag");
         _game?.CloseOverlaysForDebug();
 
         _game?.JumpTo("ch1-gate");

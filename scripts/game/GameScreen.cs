@@ -14,12 +14,14 @@ public partial class GameScreen : Control
 
     private ChapterData _chapter = null!;
     private Flags _flags = new();
+    private Inventory _inventory = new();
     private ChapterRunner _runner = null!;
     private WalkView _walk = null!;
     private StoryBox _story = null!;
     private BacklogPanel _backlog = null!;
     private DebugConsole _console = null!;
     private MapPanel _map = null!;
+    private InventoryPanel _bag = null!;
     private ConfirmPanel _confirm = null!;
     private TransitionLayer _transition = null!;
     private Control _endingPanel = null!;
@@ -77,11 +79,25 @@ public partial class GameScreen : Control
         _map = new MapPanel();
         AddChild(_map);
 
+        _bag = new InventoryPanel();
+        AddChild(_bag);
+
         _confirm = new ConfirmPanel();
         AddChild(_confirm);
 
         _transition = new TransitionLayer();
         AddChild(_transition);
+
+        var bagBtn = new Button
+        {
+            Text = "背包",
+            Position = new Vector2(1392, 34),
+            Size = new Vector2(140, 48),
+            FocusMode = FocusModeEnum.None,
+        };
+        bagBtn.AddThemeFontSizeOverride("font_size", 20);
+        bagBtn.Pressed += ToggleBag;
+        AddChild(bagBtn);
 
         var settingsBtn = new Button
         {
@@ -178,12 +194,14 @@ public partial class GameScreen : Control
 
     private void Rebind()
     {
-        _runner = new ChapterRunner(_chapter, _flags);
+        _runner = new ChapterRunner(_chapter, _flags, _inventory);
 
         _runner.OnText = (node, pages) =>
         {
             if (_smoke) { SmokeNode(node); _runner.Continue(); return; }
             if (_skipText) { _runner.Continue(); return; }
+
+            List<string> text = Interp(pages);
 
             if (!string.IsNullOrEmpty(node.Confirm) && !_confirmedNodes.Contains(node.Id))
             {
@@ -192,7 +210,7 @@ public partial class GameScreen : Control
                     () =>
                     {
                         _confirmedNodes.Add(node.Id);
-                        _story.ShowText(node.Title, pages, () => _runner.Continue());
+                        _story.ShowText(node.Title, text, () => _runner.Continue());
                     },
                     () => _runner.AbortToLocation());
                 return;
@@ -202,7 +220,7 @@ public partial class GameScreen : Control
             {
                 _walk.Active = false;
                 _transition.FadeThrough(
-                    () => _story.ShowText(node.Title, pages, () => _runner.Continue()),
+                    () => _story.ShowText(node.Title, text, () => _runner.Continue()),
                     outTime: 0.25f, inTime: 0.45f,
                     hold: node.Hold > 0f ? node.Hold : 0.9f,
                     caption: string.IsNullOrEmpty(node.Caption) ? node.Title : node.Caption);
@@ -210,14 +228,14 @@ public partial class GameScreen : Control
             }
 
             _walk.Active = false;
-            _story.ShowText(node.Title, pages, () => _runner.Continue());
+            _story.ShowText(node.Title, text, () => _runner.Continue());
         };
 
         _runner.OnDialogue = (node, lines) =>
         {
             if (_smoke) { SmokeNode(node); _runner.Continue(); return; }
             _walk.Active = false;
-            _story.ShowDialogue(lines, _chapter.CharName, () => _runner.Continue());
+            _story.ShowDialogue(InterpLines(lines), _chapter.CharName, () => _runner.Continue());
         };
 
         _runner.OnOptions = (node, options) =>
@@ -241,15 +259,35 @@ public partial class GameScreen : Control
         _runner.OnEnding = (node, endingId) =>
         {
             _walk.Active = false;
+
+            // 章末接下一章：不清档，串行推进
+            if (!string.IsNullOrEmpty(node.NextChapter))
+            {
+                if (_smoke)
+                {
+                    GD.Print($"[chapter] {node.Id} → {node.NextChapter}");
+                    _story.Close();
+                    LoadChapter(node.NextChapter);
+                    return;
+                }
+
+                string caption = string.IsNullOrEmpty(node.Caption) ? "第二章　塔底" : node.Caption;
+                _transition.FadeThrough(
+                    () => { _story.Close(); LoadChapter(node.NextChapter); },
+                    outTime: 0.30f, inTime: 0.50f, hold: 0.70f, caption: caption);
+                return;
+            }
+
             SaveManager.Delete();
             if (_smoke)
             {
                 GD.Print($"[end ] {node.Id} → {endingId}");
                 GD.Print($"[flag] {_flags.Dump()}");
+                GD.Print($"[item] {_inventory.ToSave().Count} 种");
                 GetTree().Quit();
                 return;
             }
-            _story.ShowText(node.Title, node.Content, () => ShowEnding(node));
+            _story.ShowText(node.Title, Interp(node.Content), () => ShowEnding(node));
         };
 
         _runner.OnCheckpoint = cp =>
@@ -265,6 +303,7 @@ public partial class GameScreen : Control
         SaveManager.Delete();
         _flags = new Flags();
         _flags.Define(_chapter.Flags);
+        _inventory = new Inventory();
         _playTime = 0;
         _lastCheckpoint = "";
         _lastLocationId = "";
@@ -290,6 +329,8 @@ public partial class GameScreen : Control
         _flags = new Flags();
         _flags.Define(_chapter.Flags);
         _flags.ApplyPatch(save.Flags);
+        _inventory = new Inventory();
+        _inventory.LoadFrom(save.Inventory);
         _playTime = save.PlayTimeSec;
         _lastCheckpoint = save.CheckpointId;
         _lastLocationId = "";
@@ -334,6 +375,16 @@ public partial class GameScreen : Control
         ShowEnding(node);
     }
 
+    /// <summary>调试用：塞几个示例物品并打开背包。</summary>
+    public void ShowBagForDebug()
+    {
+        foreach (string id in new[] { "id_card", "key_part", "key_part", "rad_medicine", "wine", "song" })
+            _inventory.Add(id);
+        _bag.Configure(_chapter, _inventory);
+        if (!_bag.IsOpen) _bag.Toggle();
+        _bag.ShowTipForDebug("key_part");
+    }
+
     /// <summary>调试用：报告关键控件的实际尺寸（锚点算错会变成 0）。</summary>
     public string DebugUiSizes()
         => $"screen={Size} story={_story.Size} catcher={_story.CatcherSize} ending={_endingPanel.Size} map={_map.Size}";
@@ -343,6 +394,7 @@ public partial class GameScreen : Control
     {
         _confirm.Close();
         _map.Close();
+        _bag.Close();
         _story.Close();
         _transition.Clear();
         if (_endingPanel != null) _endingPanel.Visible = false;
@@ -368,10 +420,35 @@ public partial class GameScreen : Control
     public void SetPlayerRatio(float ratio) => _walk.SetPlayerRatio(ratio);
 
     /// <summary>无头自检：不点 UI，沿主线和所有可交互物跑一遍，打印节点流与最终状态。</summary>
-    public void RunSmoke()
+    public void RunSmoke(string? chapterId = null, bool grantKeys = false, string? startNode = null)
     {
         _smoke = true;
-        BeginNew();
+
+        if (string.IsNullOrEmpty(chapterId))
+        {
+            BeginNew();
+            if (!string.IsNullOrEmpty(startNode)) JumpTo(startNode);
+        }
+        else
+        {
+            _flags = new Flags();
+            _inventory = new Inventory();
+            _playTime = 0;
+            _lastCheckpoint = "";
+            _smokeUsed.Clear();
+            _chapter = ChapterData.Load($"res://data/chapters/{chapterId}.json");
+            _flags.Define(_chapter.Flags);
+            Rebind();
+            _runner.Start();
+        }
+
+        // 测试钩子：补齐三把钥匙与能源，用来单独验证电梯门槛与塔顶结局
+        if (grantKeys)
+        {
+            _inventory.Add("key_part", 3);
+            _inventory.Add("core", 1);
+            GD.Print("[smoke] 已注入 3 把钥匙 + 能源");
+        }
 
         for (int step = 0; step < 80 && !_runner.Finished; step++)
         {
@@ -427,6 +504,56 @@ public partial class GameScreen : Control
         });
     }
 
+    /// <summary>切到另一章：沿用 flags 与背包，只补新章的默认键。</summary>
+    private void LoadChapter(string chapterId)
+    {
+        ChapterData next;
+        try
+        {
+            next = ChapterData.Load($"res://data/chapters/{chapterId}.json");
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[GameScreen] 章节 {chapterId} 载入失败：{ex.Message}");
+            return;
+        }
+
+        _chapter = next;
+        _flags.DefineMissing(next.Flags);
+
+        // 文档 1 节：第二章不直接读第一章字段，映射成 energy_from_shelter
+        if (chapterId == "chap-2-tower")
+            _flags.SetBool("energy_from_shelter", _flags.GetBool("battery_taken"));
+
+        _lastLocationId = "";
+        _visited.Clear();
+        _confirmedNodes.Clear();
+        _story.Close();
+        _map.Close();
+        _bag.Close();
+        Rebind();
+        _runner.Start();
+    }
+
+    private void ToggleBag()
+    {
+        if (_bag.IsOpen) { _bag.Close(); return; }
+        _walk.Active = false;
+        _bag.Configure(_chapter, _inventory);
+        _bag.Toggle();
+    }
+
+    /// <summary>文本插值：{flag} / {item.xxx}。</summary>
+    private List<string> Interp(List<string> pages)
+        => pages.Select(p => FlagCondition.Interpolate(p, _flags, _inventory)).ToList();
+
+    private List<LineDef> InterpLines(List<LineDef> lines)
+        => lines.Select(l => new LineDef
+        {
+            Char = l.Char,
+            Text = FlagCondition.Interpolate(l.Text, _flags, _inventory),
+        }).ToList();
+
     private void EnterLocation(NodeDef node)
     {
         bool changed = !string.IsNullOrEmpty(_lastLocationId) && _lastLocationId != node.LocationId;
@@ -468,7 +595,7 @@ public partial class GameScreen : Control
     private void SaveNow(string checkpointId)
     {
         bool ok = SaveManager.Save(_chapter.Id, _runner?.Current?.Id ?? "", checkpointId ?? "",
-                                   (int)_playTime, _flags, out string error);
+                                   (int)_playTime, _flags, _inventory, out string error);
         if (!ok) GD.PushWarning($"[GameScreen] 存档失败：{error}");
     }
 
@@ -505,9 +632,14 @@ public partial class GameScreen : Control
                 }
                 GetViewport().SetInputAsHandled();
                 break;
+            case Key.B:
+                ToggleBag();
+                GetViewport().SetInputAsHandled();
+                break;
             case Key.Escape:
                 if (_confirm.IsOpen) { GetViewport().SetInputAsHandled(); }
                 else if (_console.IsOpen) { _console.Toggle(); GetViewport().SetInputAsHandled(); }
+                else if (_bag.IsOpen) { _bag.Close(); GetViewport().SetInputAsHandled(); }
                 else if (_map.IsOpen) { _map.Close(); GetViewport().SetInputAsHandled(); }
                 else if (_backlog.Visible) { _backlog.Toggle(); GetViewport().SetInputAsHandled(); }
                 break;
@@ -551,6 +683,19 @@ public partial class GameScreen : Control
                 if (parts.Length < 3) { _console.Print("用法：set <key> <value>"); break; }
                 ApplyDebugFlag(parts[1], parts[2]);
                 _console.Print($"[设置] {parts[1]} = {parts[2]}");
+                break;
+
+            case "give":
+                if (parts.Length < 2) { _console.Print("用法：give <itemId> [数量]"); break; }
+                int n = parts.Length >= 3 && int.TryParse(parts[2], out int parsed) ? parsed : 1;
+                _inventory.Add(parts[1], n);
+                _console.Print($"[物品] +{n} {parts[1]}（现在 {_inventory.Get(parts[1])}）");
+                break;
+
+            case "bag":
+                _console.Print(_inventory.Ids.Any()
+                    ? "背包：" + string.Join("  ", _inventory.Ids.Select(id => $"{id}×{_inventory.Get(id)}"))
+                    : "背包是空的");
                 break;
 
             default:

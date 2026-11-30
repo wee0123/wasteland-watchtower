@@ -341,6 +341,7 @@
       "type": "ending",
       "title": "第一部分结束",
       "ending": "chapter_end",
+      "next_chapter": "chap-2-tower",
       "content": [
         "第一章到此结束。下一部分从火花塔开始。"
       ]

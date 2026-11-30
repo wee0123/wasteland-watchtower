@@ -1,0 +1,748 @@
+{
+  "id": "chap-2-tower",
+  "name": "第二章 塔底",
+  "start": "ch2-start",
+  "characters": {
+    "player": {
+      "name": "主角"
+    },
+    "gatekeeper": {
+      "name": "守门人"
+    },
+    "veteran": {
+      "name": "老兵"
+    },
+    "boy": {
+      "name": "小男孩"
+    },
+    "girl": {
+      "name": "小女孩"
+    },
+    "patient": {
+      "name": "辐射病人"
+    }
+  },
+  "locations": {
+    "loc-wasteland": {
+      "name": "塔外荒地",
+      "width": 2.2,
+      "area": "outside",
+      "area_name": "塔外"
+    },
+    "loc-town1": {
+      "name": "塔下城镇·一层",
+      "width": 2.4,
+      "area": "town1",
+      "area_name": "塔下镇"
+    },
+    "loc-town2": {
+      "name": "塔下城镇·二层",
+      "width": 1.8,
+      "area": "town2",
+      "area_name": "塔下镇"
+    },
+    "loc-radzone": {
+      "name": "辐射区",
+      "width": 2.0,
+      "area": "radzone",
+      "area_name": "辐射区"
+    },
+    "loc-ward": {
+      "name": "地下病房",
+      "width": 1.8,
+      "area": "ward",
+      "area_name": "地下病房"
+    },
+    "loc-elevator": {
+      "name": "电梯（塔下入口）",
+      "width": 1.2,
+      "area": "outside",
+      "area_name": "塔外"
+    },
+    "loc-towertop": {
+      "name": "塔顶",
+      "width": 1.4,
+      "area": "towertop",
+      "area_name": "塔顶"
+    }
+  },
+  "flags": {
+    "has_id_card": false,
+    "k_part_veteran": false,
+    "k_part_boy": false,
+    "k_part_girl": false,
+    "used_force_veteran": false,
+    "used_force_boy": false,
+    "used_force_girl": false,
+    "used_force_patient": false,
+    "girl_trust": 0,
+    "romance_girl": false,
+    "knows_mechanism": false,
+    "learned_song_origin": false,
+    "energy_from_shelter": false,
+    "tower_unlocked": false,
+    "left_town": false
+  },
+  "nodes": [
+    {
+      "id": "ch2-start",
+      "type": "start",
+      "title": "第二章开始",
+      "checkpoint": "cp_ch2_start",
+      "next": "loc-wasteland"
+    },
+    {
+      "id": "loc-wasteland",
+      "type": "location",
+      "title": "塔外荒地",
+      "locationId": "loc-wasteland",
+      "enter_content": [
+        "风把沙吹成一条一条的纹路。远处那座塔立着，塔身旧得像一块烧尽的炭。",
+        "路上躺着一个人，仰面朝上。"
+      ],
+      "interactables": [
+        {
+          "id": "it-body",
+          "label": "尸体",
+          "x": 22,
+          "target": "ch2-body",
+          "once": true,
+          "kind": "look"
+        },
+        {
+          "id": "it-elevator",
+          "label": "电梯",
+          "x": 62,
+          "target": "loc-elevator",
+          "kind": "door"
+        },
+        {
+          "id": "it-towngate",
+          "label": "进城",
+          "x": 86,
+          "target": "ch2-gate-check",
+          "condition": "item.id_card >= 1",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-body",
+      "type": "event",
+      "title": "遭遇尸体",
+      "give": [
+        "id_card"
+      ],
+      "write": {
+        "has_id_card": true
+      },
+      "content": [
+        "衣物破损得厉害，像是被什么东西从里面掏空了。",
+        "胸前的口袋里露出半张卡。你把它抽出来——旧工牌，照片磨没了，条形码还在。",
+        "（获得：身份卡）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-elevator",
+      "type": "event",
+      "title": "遭遇电梯",
+      "content": [
+        "一部通往塔顶的工业升降机。面板上有三个钥匙孔和一个能源槽，警示灯一明一暗。",
+        "【待补】电梯的具体台词。"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-gate-check",
+      "type": "event",
+      "title": "闸机：身份卡",
+      "content": [
+        "闸机读了一下卡，绿灯亮起。你走进塔下镇。"
+      ],
+      "next": "loc-town1"
+    },
+    {
+      "id": "loc-town1",
+      "type": "location",
+      "title": "塔下城镇·一层",
+      "locationId": "loc-town1",
+      "enter_content": [
+        "铁皮屋挤在一起，晾衣绳横过窄巷。这里居然还有人活着。"
+      ],
+      "interactables": [
+        {
+          "id": "it-gatekeeper",
+          "label": "守门人",
+          "x": 14,
+          "target": "ch2-gatekeeper",
+          "once": true,
+          "kind": "talk"
+        },
+        {
+          "id": "it-veteran",
+          "label": "老兵",
+          "x": 36,
+          "target": "ch2-veteran",
+          "kind": "talk"
+        },
+        {
+          "id": "it-upstairs",
+          "label": "去二层",
+          "x": 58,
+          "target": "loc-town2",
+          "kind": "door"
+        },
+        {
+          "id": "it-radzone",
+          "label": "辐射区",
+          "x": 72,
+          "target": "loc-radzone",
+          "kind": "door"
+        },
+        {
+          "id": "it-ward",
+          "label": "地下病房",
+          "x": 84,
+          "target": "loc-ward",
+          "kind": "door"
+        },
+        {
+          "id": "it-leave-town",
+          "label": "直接离开",
+          "x": 4,
+          "target": "ch2-leave-early",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-gatekeeper",
+      "type": "dialogue",
+      "title": "守门人",
+      "lines": [
+        {
+          "char": "gatekeeper",
+          "text": "上塔？电梯坏了三十年了。"
+        },
+        {
+          "char": "gatekeeper",
+          "text": "要三把钥匙，加一份能源。钥匙不在一个人手上。"
+        },
+        {
+          "char": "gatekeeper",
+          "text": "老兵、孩子、还有病房里那个——你自己去问。"
+        }
+      ],
+      "next": "ch2-gatekeeper-info"
+    },
+    {
+      "id": "ch2-gatekeeper-info",
+      "type": "event",
+      "title": "主角得知的信息",
+      "content": [
+        "【待补】守门人交代的三条线索引路文本。"
+      ],
+      "next": ""
+    },
+    {
+      "id": "loc-town2",
+      "type": "location",
+      "title": "塔下城镇·二层",
+      "locationId": "loc-town2",
+      "enter_content": [
+        "楼梯拐上去，光线从铁皮缝里漏下来。"
+      ],
+      "interactables": [
+        {
+          "id": "it-boy",
+          "label": "小男孩",
+          "x": 44,
+          "target": "ch2-boy",
+          "kind": "talk"
+        },
+        {
+          "id": "it-back1",
+          "label": "回一层",
+          "x": 6,
+          "target": "loc-town1",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-boy",
+      "type": "event",
+      "title": "小男孩",
+      "content": [
+        "他抱着一个坏掉的收音机，抬头看你：“你听过我妈妈唱的歌吗？”",
+        "【待补】小男孩对话正文；「妈妈的歌」的来源尚未确定（见待确认清单）。"
+      ],
+      "next": ""
+    },
+    {
+      "id": "loc-radzone",
+      "type": "location",
+      "title": "辐射区",
+      "locationId": "loc-radzone",
+      "enter_content": [
+        "黄雾贴着地面爬。废料堆里，一块核心残骸还在发光。"
+      ],
+      "interactables": [
+        {
+          "id": "it-med",
+          "label": "抗辐射药",
+          "x": 30,
+          "target": "ch2-pick-med",
+          "once": true,
+          "kind": "look"
+        },
+        {
+          "id": "it-core",
+          "label": "核心残骸",
+          "x": 68,
+          "target": "ch2-pick-core",
+          "once": true,
+          "kind": "look"
+        },
+        {
+          "id": "it-back2",
+          "label": "回一层",
+          "x": 6,
+          "target": "loc-town1",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-pick-med",
+      "type": "event",
+      "title": "抗辐射药",
+      "give": [
+        "rad_medicine"
+      ],
+      "content": [
+        "药箱没锁。你拿走了一支注射剂。（获得：抗辐射药）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-pick-core",
+      "type": "event",
+      "title": "火花塔核心",
+      "give": [
+        "core"
+      ],
+      "content": [
+        "核心从支架上拆下来的时候还在发烫。（获得：火花塔备用能源）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "loc-ward",
+      "type": "location",
+      "title": "地下病房",
+      "locationId": "loc-ward",
+      "enter_content": [
+        "防空洞改的病房。病床一排排，尽头那张还亮着灯。"
+      ],
+      "interactables": [
+        {
+          "id": "it-patient",
+          "label": "辐射病人",
+          "x": 30,
+          "target": "ch2-patient",
+          "kind": "talk"
+        },
+        {
+          "id": "it-girl",
+          "label": "小女孩",
+          "x": 62,
+          "target": "ch2-girl",
+          "kind": "talk"
+        },
+        {
+          "id": "it-back3",
+          "label": "回一层",
+          "x": 6,
+          "target": "loc-town1",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-patient",
+      "type": "decision",
+      "title": "辐射病人",
+      "content": [
+        "他抬手，指了指床头那瓶没开封的酒。",
+        "“握手。”他说，“然后它就是你的。”"
+      ],
+      "options": [
+        {
+          "id": "opt-shake",
+          "text": "握住他的手",
+          "target": "ch2-patient-peace",
+          "give": [
+            "wine"
+          ]
+        },
+        {
+          "id": "opt-force-patient",
+          "text": "直接拿走",
+          "target": "ch2-patient-force",
+          "give": [
+            "wine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch2-patient-peace",
+      "type": "event",
+      "title": "握手",
+      "content": [
+        "他的手很轻，像一把干柴。（获得：酒）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-patient-force",
+      "type": "butterfly",
+      "title": "武力：拿走酒",
+      "write": {
+        "used_force_patient": true
+      },
+      "content": [
+        "你把酒瓶从他手里抽走。他没有反抗，只是把手收了回去。（获得：酒）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-girl",
+      "type": "decision",
+      "title": "小女孩",
+      "content": [
+        "她戴着口罩，输液管从袖口垂下来。",
+        "“你有药吗？”她问，“我有钥匙。”"
+      ],
+      "options": [
+        {
+          "id": "opt-give-med",
+          "text": "给她抗辐射药",
+          "target": "ch2-girl-peace",
+          "condition": "item.rad_medicine >= 1",
+          "take": [
+            "rad_medicine"
+          ],
+          "give": [
+            "key_part"
+          ],
+          "write": {
+            "k_part_girl": true,
+            "girl_trust": 60
+          }
+        },
+        {
+          "id": "opt-force-girl",
+          "text": "强行拿走钥匙",
+          "target": "ch2-girl-force",
+          "give": [
+            "key_part"
+          ],
+          "write": {
+            "k_part_girl": true,
+            "used_force_girl": true,
+            "girl_trust": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch2-girl-peace",
+      "type": "event",
+      "title": "和平：药换钥匙",
+      "content": [
+        "她接过药，笑了一下，把钥匙给你。（获得：钥匙部件）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-girl-force",
+      "type": "butterfly",
+      "title": "武力：拿走钥匙",
+      "content": [
+        "钥匙在你手里，她一句话也没说。（获得：钥匙部件）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-veteran",
+      "type": "decision",
+      "title": "老兵",
+      "content": [
+        "“酒。”他说，“我拿钥匙换。”",
+        "他身上的军大衣看不出原来是什么颜色。"
+      ],
+      "options": [
+        {
+          "id": "opt-give-wine",
+          "text": "给他酒",
+          "target": "ch2-veteran-peace",
+          "condition": "item.wine >= 1",
+          "take": [
+            "wine"
+          ],
+          "give": [
+            "key_part"
+          ],
+          "write": {
+            "k_part_veteran": true
+          }
+        },
+        {
+          "id": "opt-force-veteran",
+          "text": "强行拿走钥匙",
+          "target": "ch2-veteran-force",
+          "give": [
+            "key_part"
+          ],
+          "write": {
+            "k_part_veteran": true,
+            "used_force_veteran": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch2-veteran-peace",
+      "type": "event",
+      "title": "和平：酒换钥匙",
+      "content": [
+        "他接过酒，拧开就喝。（获得：钥匙部件）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-veteran-force",
+      "type": "butterfly",
+      "title": "武力：拿走钥匙",
+      "content": [
+        "他没有还手。你听见他骂了一句，声音很轻。（获得：钥匙部件）"
+      ],
+      "next": ""
+    },
+    {
+      "id": "ch2-leave-early",
+      "type": "event",
+      "title": "直接离开这里",
+      "content": [
+        "你转过身，往镇子外面走。"
+      ],
+      "next": "ch2-ending-walkaway"
+    },
+    {
+      "id": "ch2-ending-walkaway",
+      "type": "ending",
+      "title": "结局：置身事外",
+      "ending": "ending_walk_away_ch2",
+      "write": {
+        "left_town": true
+      },
+      "content": [
+        "塔在你身后亮着，也可能会灭。这件事和你无关了。"
+      ]
+    },
+    {
+      "id": "loc-elevator",
+      "type": "location",
+      "title": "电梯（塔下入口）",
+      "locationId": "loc-elevator",
+      "enter_content": [
+        "三把钥匙，一份能源。面板不会说谎。"
+      ],
+      "interactables": [
+        {
+          "id": "it-ride",
+          "label": "插入钥匙与能源",
+          "x": 50,
+          "target": "ch2-tower-up",
+          "condition": "item.key_part >= 3",
+          "kind": "door"
+        },
+        {
+          "id": "it-back4",
+          "label": "回荒地",
+          "x": 8,
+          "target": "loc-wasteland",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "ch2-tower-up",
+      "type": "event",
+      "title": "电梯上行",
+      "transition": "black",
+      "caption": "电梯上行",
+      "hold": 0.9,
+      "write": {
+        "tower_unlocked": true
+      },
+      "content": [
+        "【待补】插入钥匙与充能的演出文本。",
+        "电梯开始上升。城市在脚下越来越小。"
+      ],
+      "next": "loc-towertop"
+    },
+    {
+      "id": "loc-towertop",
+      "type": "location",
+      "title": "塔顶",
+      "locationId": "loc-towertop",
+      "enter_content": [
+        "环形平台。核心在正中，亮得看不清轮廓。"
+      ],
+      "interactables": [
+        {
+          "id": "it-console",
+          "label": "控制台",
+          "x": 50,
+          "target": "ch2-final",
+          "kind": "look"
+        }
+      ]
+    },
+    {
+      "id": "ch2-final",
+      "type": "decision",
+      "title": "最终抉择",
+      "confirm": "这一步之后，没有回头路。",
+      "content": [
+        "控制台上有四个区域，对应四种做法。"
+      ],
+      "options": [
+        {
+          "id": "opt-relight",
+          "text": "重新点燃火花塔",
+          "target": "ch2-relight"
+        },
+        {
+          "id": "opt-destroy",
+          "text": "点燃火花塔，炸毁这个地方",
+          "target": "ch2-ending-requiem"
+        },
+        {
+          "id": "opt-space",
+          "text": "用火花塔给最后的航天计划供能",
+          "target": "ch2-ending-voyage"
+        },
+        {
+          "id": "opt-leave-final",
+          "text": "什么也不管，离开这里",
+          "target": "ch2-leave-final"
+        }
+      ]
+    },
+    {
+      "id": "ch2-relight",
+      "type": "decision",
+      "title": "点燃的方式",
+      "content": [
+        "核心需要一份能源。你有两种给法。"
+      ],
+      "options": [
+        {
+          "id": "opt-use-shelter",
+          "text": "用从避难所带出的电池",
+          "target": "ch2-ending-matchstick",
+          "condition": "energy_from_shelter"
+        },
+        {
+          "id": "opt-use-self",
+          "text": "用自己体内的能源",
+          "target": "ch2-ending-immolation",
+          "condition": "!energy_from_shelter"
+        }
+      ]
+    },
+    {
+      "id": "ch2-ending-matchstick",
+      "type": "ending",
+      "title": "结局：卖火柴的机器人",
+      "ending": "ending_matchstick",
+      "content": [
+        "【待补】结局正文。",
+        "灰雪落下来。你擦亮了一小簇火。"
+      ]
+    },
+    {
+      "id": "ch2-ending-immolation",
+      "type": "ending",
+      "title": "结局：以我残躯化烈火",
+      "ending": "ending_self_immolation",
+      "content": [
+        "【待补】结局正文。",
+        "你把自己接进了核心。塔身一点一点亮起来。"
+      ]
+    },
+    {
+      "id": "ch2-ending-requiem",
+      "type": "ending",
+      "title": "结局：塔之镇魂曲",
+      "ending": "ending_requiem",
+      "content": [
+        "【待补】结局正文。"
+      ]
+    },
+    {
+      "id": "ch2-ending-voyage",
+      "type": "ending",
+      "title": "结局：妈妈，我将远航",
+      "ending": "ending_voyage",
+      "content": [
+        "【待补】结局正文。"
+      ]
+    },
+    {
+      "id": "ch2-leave-final",
+      "type": "decision",
+      "title": "离开",
+      "content": [
+        "你转身走向平台边缘。"
+      ],
+      "options": [
+        {
+          "id": "opt-knows",
+          "text": "（你已看懂了这座塔）",
+          "target": "ch2-ending-lonelamp",
+          "condition": "knows_mechanism"
+        },
+        {
+          "id": "opt-unknown",
+          "text": "（你始终没弄懂它）",
+          "target": "ch2-ending-coward",
+          "condition": "!knows_mechanism"
+        }
+      ]
+    },
+    {
+      "id": "ch2-ending-lonelamp",
+      "type": "ending",
+      "title": "结局：飘摇孤灯",
+      "ending": "ending_lone_lamp",
+      "content": [
+        "【待补】结局正文。"
+      ]
+    },
+    {
+      "id": "ch2-ending-coward",
+      "type": "ending",
+      "title": "结局：幸运的怯懦者",
+      "ending": "ending_coward",
+      "content": [
+        "【待补】结局正文。"
+      ]
+    }
+  ]
+}

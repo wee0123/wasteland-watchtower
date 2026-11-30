@@ -1,0 +1,8 @@
+{
+  "id_card":      { "id": "id_card", "name": "身份卡", "kind": "key", "desc": "从荒地尸体上找到的旧工牌。照片磨没了，条形码还能刷开塔下镇的闸机。" },
+  "key_part":     { "id": "key_part", "name": "钥匙部件", "kind": "key", "desc": "三段式机械钥匙的一段。集齐三把才能拼成电梯钥匙。" },
+  "core":         { "id": "core", "name": "火花塔备用能源", "kind": "key", "desc": "从辐射区的核心残骸里取出的罐体，还在缓慢呼吸式发光。" },
+  "rad_medicine": { "id": "rad_medicine", "name": "抗辐射药", "kind": "consumable", "desc": "黄色标识的注射剂。地下病房的人需要它。" },
+  "wine":         { "id": "wine", "name": "酒", "kind": "consumable", "desc": "旧玻璃瓶，标签早就脱落了。老兵很想要。" },
+  "song":         { "id": "song", "name": "妈妈的歌", "kind": "info", "desc": "一段记在脑海里的旋律。小男孩想再听一次。" }
+}

@@ -16,6 +16,7 @@ public class SaveData
     [JsonPropertyName("playTimeSec")] public int PlayTimeSec { get; set; }
     [JsonPropertyName("savedAt")] public string SavedAt { get; set; } = "";
     [JsonPropertyName("flags")] public Dictionary<string, JsonElement> Flags { get; set; } = new();
+    [JsonPropertyName("inventory")] public Dictionary<string, int> Inventory { get; set; } = new();
 }
 
 /// <summary>
@@ -43,7 +44,7 @@ public static class SaveManager
     }
 
     public static bool Save(string chapterId, string nodeId, string checkpointId,
-                            int playTimeSec, Flags flags, out string error)
+                            int playTimeSec, Flags flags, Inventory inventory, out string error)
     {
         error = "";
         try
@@ -56,6 +57,7 @@ public static class SaveManager
                 PlayTimeSec = playTimeSec,
                 SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
                 Flags = flags.ToElements(),
+                Inventory = inventory.ToSave(),
             };
             using FileAccess f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
             if (f == null)

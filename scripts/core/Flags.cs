@@ -24,6 +24,13 @@ public class Flags
             ApplyRaw(p.Name, p.Value);
     }
 
+    /// <summary>只补缺失的键，已有值不动（跨章切换用，避免把上一章的状态冲掉）。</summary>
+    public void DefineMissing(JsonElement defaults)
+    {
+        foreach (JsonProperty p in defaults.EnumerateObject())
+            if (!Has(p.Name)) ApplyRaw(p.Name, p.Value);
+    }
+
     public void ApplyPatch(Dictionary<string, JsonElement> patch)
     {
         if (patch == null) return;
