@@ -21,6 +21,7 @@ public partial class MainMenu : Control
     public event Action? NewGameRequested;
     public event Action? ContinueRequested;
     public event Action? SettingsRequested;
+    public event Action? GalleryRequested;
     public event Action? QuitRequested;
 
     public override void _Ready()
@@ -71,9 +72,10 @@ public partial class MainMenu : Control
         box.AddChild(MakeButton("开始新的守望", () => NewGameRequested?.Invoke()));
 
         _continue = MakeButton("继续守望", () => ContinueRequested?.Invoke());
-        _continue.Disabled = !SaveManager.Exists();
+        _continue.Disabled = !SaveManager.AnyExists();
         box.AddChild(_continue);
 
+        box.AddChild(MakeButton("结局鉴赏", () => GalleryRequested?.Invoke()));
         box.AddChild(MakeButton("设置", () => SettingsRequested?.Invoke()));
         box.AddChild(MakeButton("退出", () => QuitRequested?.Invoke()));
 
@@ -110,7 +112,7 @@ public partial class MainMenu : Control
         _progress.Visible = !string.IsNullOrWhiteSpace(text);
     }
 
-    public void RefreshContinueState() => _continue.Disabled = !SaveManager.Exists();
+    public void RefreshContinueState() => _continue.Disabled = !SaveManager.AnyExists();
 
     /// <summary>动效入口：现在只做标题淡入，将来可换成标题位移 / 背景粒子。</summary>
     public void PlayIntroAnimation()

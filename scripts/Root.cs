@@ -10,6 +10,8 @@ public partial class Root : Control
     private MainMenu? _menu;
     private GameScreen? _game;
     private SettingsPanel _settings = null!;
+    private SaveSlotPanel _slots = null!;
+    private GalleryPanel _gallery = null!;
 
     public override void _Ready()
     {
@@ -19,6 +21,12 @@ public partial class Root : Control
 
         _settings = new SettingsPanel();
         AddChild(_settings);
+
+        _slots = new SaveSlotPanel();
+        AddChild(_slots);
+
+        _gallery = new GalleryPanel();
+        AddChild(_gallery);
 
         if (IsArg("--layouts"))
         {
@@ -123,6 +131,32 @@ public partial class Root : Control
             return;
         }
 
+        if (IsArg("--saveslot"))
+        {
+            StartGame(false);
+            _game?.JumpTo("ch1-meeting", true);
+            bool ok = _game?.SaveToSlot(1) ?? false;
+            GD.Print($"[saveslot] 手动槽 1 写入={ok}");
+            GetTree().Quit();
+            return;
+        }
+
+        if (IsArg("--gallery"))
+        {
+            ShowMenu();
+            _gallery.Open();
+            _ = ShotAndQuit();
+            return;
+        }
+
+        if (IsArg("--slots"))
+        {
+            ShowMenu();
+            _slots.Open(false, _ => { });
+            _ = ShotAndQuit();
+            return;
+        }
+
         if (IsArg("--menushot"))
         {
             ShowMenu();
@@ -151,8 +185,9 @@ public partial class Root : Control
         _menu = menu;
 
         menu.NewGameRequested += () => StartGame(false);
-        menu.ContinueRequested += () => StartGame(true);
+        menu.ContinueRequested += () => OpenSlots(false);
         menu.SettingsRequested += OpenSettings;
+        menu.GalleryRequested += () => _gallery.Open();
         menu.QuitRequested += () => GetTree().Quit();
 
         // 进度行接口已备好，按约定暂不显示内容
@@ -160,7 +195,7 @@ public partial class Root : Control
         menu.PlayIntroAnimation();
     }
 
-    private void StartGame(bool resume)
+    private void StartGame(bool resume, int slot = SaveManager.AutoSlot)
     {
         if (_menu != null)
         {
@@ -179,9 +214,28 @@ public partial class Root : Control
 
         game.BackToMenuRequested += ShowMenu;
         game.SettingsRequested += OpenSettings;
+        game.SaveRequested += () => OpenSlots(true);
 
-        if (resume) game.Resume();
+        if (resume) game.Resume(slot);
         else game.BeginNew();
+    }
+
+    /// <summary>存档/读档槽位面板。</summary>
+    private void OpenSlots(bool saveMode)
+    {
+        if (saveMode && _game == null) return;      // 没进游戏时只能读
+
+        _slots.Open(saveMode, slot =>
+        {
+            if (saveMode)
+            {
+                _game?.SaveToSlot(slot);
+                return;
+            }
+
+            if (_game != null) _game.Resume(slot);
+            else StartGame(true, slot);
+        });
     }
 
     private void OpenSettings()

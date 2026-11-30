@@ -92,6 +92,17 @@ public partial class GameScreen : Control
         _toast = new ToastLayer();
         AddChild(_toast);
 
+        var saveBtn = new Button
+        {
+            Text = "存档",
+            Position = new Vector2(1232, 34),
+            Size = new Vector2(140, 48),
+            FocusMode = FocusModeEnum.None,
+        };
+        saveBtn.AddThemeFontSizeOverride("font_size", 20);
+        saveBtn.Pressed += () => SaveRequested?.Invoke();
+        AddChild(saveBtn);
+
         var bagBtn = new Button
         {
             Text = "背包",
@@ -140,6 +151,7 @@ public partial class GameScreen : Control
     }
 
     public event Action? SettingsRequested;
+    public event Action? SaveRequested;
 
     private Control BuildEndingPanel()
     {
@@ -220,8 +232,7 @@ public partial class GameScreen : Control
                 return;
             }
 
-            if (node.Transition == "black")
-            {
+            if (node.Transition == "black")            {
                 _walk.Active = false;
                 _transition.FadeThrough(
                     () => _story.ShowText(node.Title, text, () => _runner.Continue()),
@@ -265,7 +276,7 @@ public partial class GameScreen : Control
         {
             _walk.Active = false;
 
-            // 章末接下一章：不清档，串行推进
+            // 章末接下一章：不清档，串行推进；离开即无法返回，先警告（策划第 13 条）
             if (!string.IsNullOrEmpty(node.NextChapter))
             {
                 if (_smoke)
@@ -277,13 +288,18 @@ public partial class GameScreen : Control
                 }
 
                 string caption = string.IsNullOrEmpty(node.Caption) ? "第二章　塔底" : node.Caption;
-                _transition.FadeThrough(
-                    () => { _story.Close(); LoadChapter(node.NextChapter); },
-                    outTime: 0.30f, inTime: 0.50f, hold: 0.70f, caption: caption);
+                _walk.Active = false;
+                _confirm.Ask("离开本章",
+                    "接下来进入下一章，这一章的场景将无法再返回。\n\n确定继续吗？",
+                    () => _transition.FadeThrough(
+                        () => { _story.Close(); LoadChapter(node.NextChapter); },
+                        outTime: 0.30f, inTime: 0.50f, hold: 0.70f, caption: caption),
+                    () => _runner.AbortToLocation());
                 return;
             }
 
-            SaveManager.Delete();
+            GalleryStore.Unlock(endingId);
+            SaveManager.DeleteAuto();
             if (_smoke)
             {
                 GD.Print($"[end ] {node.Id} → {endingId}");
@@ -311,7 +327,7 @@ public partial class GameScreen : Control
 
     public void BeginNew()
     {
-        SaveManager.Delete();
+        SaveManager.DeleteAuto();
         _flags = new Flags();
         _flags.Define(_chapter.Flags);
         _inventory = new Inventory();
@@ -328,13 +344,22 @@ public partial class GameScreen : Control
         _transition.FadeIn(0.6f);
     }
 
-    public void Resume()
+    public void Resume() => Resume(SaveManager.AutoSlot);
+
+    /// <summary>读某一槽。槽里章节与当前章节不同时先切章。</summary>
+    public void Resume(int slot)
     {
-        SaveData? save = SaveManager.Load();
+        SaveData? save = SaveManager.Load(slot);
         if (save == null)
         {
             BeginNew();
             return;
+        }
+
+        if (!string.IsNullOrEmpty(save.ChapterId) && save.ChapterId != _chapter.Id)
+        {
+            try { LoadChapter(save.ChapterId); }
+            catch (Exception ex) { GD.PushWarning($"[resume] 切章失败：{ex.Message}"); }
         }
 
         _flags = new Flags();
@@ -386,6 +411,21 @@ public partial class GameScreen : Control
         ShowEnding(node);
     }
 
+    /// <summary>手动存到指定槽（槽 0 是自动槽，界面不会给入口）。</summary>
+    public bool SaveToSlot(int slot)
+    {
+        bool ok = SaveManager.Save(slot, _chapter.Id, _runner?.Current?.Id ?? "", _lastCheckpoint,
+                                   (int)_playTime, _flags, _inventory, out string error);
+        if (!ok)
+        {
+            GD.PushWarning($"[save] 槽 {slot} 失败：{error}");
+            _toast?.ShowToast("存档失败");
+            return false;
+        }
+        _toast?.ShowToast($"已存入　{SaveManager.SlotName(slot)}");
+        return true;
+    }
+
     /// <summary>调试用：推进对话一次（补全打字或翻页）。</summary>
     public void DebugAdvanceStory() => _story.DebugAdvance();
 
@@ -431,7 +471,7 @@ public partial class GameScreen : Control
         _flags.SetBool("map_unlocked", true);
         foreach (string id in new[] { "loc-guardroom", "loc-floor1", "loc-meeting", "loc-b1" })
             _visited.Add(id);
-        _map.Configure(_chapter, _visited, "loc-floor1", _flags);
+        _map.Configure(_chapter, _visited, "loc-floor1", _runner?.ActiveInteractables());
         _map.Toggle();
     }
 
@@ -581,7 +621,7 @@ public partial class GameScreen : Control
         void DoEnter()
         {
             _visited.Add(node.LocationId);
-            _map.Configure(_chapter, _visited, node.LocationId, _flags);
+            _map.Configure(_chapter, _visited, node.LocationId, _runner?.ActiveInteractables());
             LocationDef? loc = _chapter.Location(node.LocationId);
             var def = loc ?? new LocationDef { Name = string.IsNullOrEmpty(node.Title) ? "未知区域" : node.Title };
             _walk.Setup(def, _runner.ActiveInteractables(), node.Title);
@@ -613,7 +653,7 @@ public partial class GameScreen : Control
 
     private void SaveNow(string checkpointId)
     {
-        bool ok = SaveManager.Save(_chapter.Id, _runner?.Current?.Id ?? "", checkpointId ?? "",
+        bool ok = SaveManager.Save(SaveManager.AutoSlot, _chapter.Id, _runner?.Current?.Id ?? "", checkpointId ?? "",
                                    (int)_playTime, _flags, _inventory, out string error);
         if (!ok) GD.PushWarning($"[GameScreen] 存档失败：{error}");
     }
@@ -642,7 +682,7 @@ public partial class GameScreen : Control
             case Key.M:
                 if (_flags.GetBool("map_unlocked"))
                 {
-                    _map.Configure(_chapter, _visited, _runner.CurrentLocation?.LocationId ?? "", _flags);
+                    _map.Configure(_chapter, _visited, _runner.CurrentLocation?.LocationId ?? "", _runner?.ActiveInteractables());
                     _map.Toggle();
                 }
                 else

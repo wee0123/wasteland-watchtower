@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
@@ -20,13 +19,15 @@ public class SaveData
 }
 
 /// <summary>
-/// 检查点式单槽存档：user://save.json。
-/// 文档要求四个检查点（章节开始 / 进控制室 / 决策A前 / 离开避难所前），
-/// 另外每次进入 location 也顺手存一次，免得中途退出丢进度。
+/// 三槽存档（策划第 11 条）：
+///   槽 0 = 自动（进检查点、切场景时自动写，玩家不能手动覆盖）
+///   槽 1、2 = 手动（玩家在任意场景主动存）
+/// 文件：user://save_0.json / save_1.json / save_2.json。
 /// </summary>
 public static class SaveManager
 {
-    public const string SavePath = "user://save.json";
+    public const int SlotCount = 3;
+    public const int AutoSlot = 0;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -34,16 +35,28 @@ public static class SaveManager
         PropertyNameCaseInsensitive = true,
     };
 
-    public static bool Exists() => FileAccess.FileExists(SavePath);
+    public static string PathFor(int slot) => $"user://save_{slot}.json";
 
-    public static void Delete()
+    public static bool Exists(int slot = AutoSlot) => FileAccess.FileExists(PathFor(slot));
+
+    public static bool AnyExists()
     {
-        if (!Exists()) return;
-        using DirAccess? dir = DirAccess.Open("user://");
-        dir?.Remove("save.json");
+        for (int i = 0; i < SlotCount; i++)
+            if (Exists(i)) return true;
+        return false;
     }
 
-    public static bool Save(string chapterId, string nodeId, string checkpointId,
+    public static void Delete(int slot = AutoSlot)
+    {
+        if (!Exists(slot)) return;
+        using DirAccess? dir = DirAccess.Open("user://");
+        dir?.Remove($"save_{slot}.json");
+    }
+
+    /// <summary>开始新游戏只清自动槽，手动存档保留。</summary>
+    public static void DeleteAuto() => Delete(AutoSlot);
+
+    public static bool Save(int slot, string chapterId, string nodeId, string checkpointId,
                             int playTimeSec, Flags flags, Inventory inventory, out string error)
     {
         error = "";
@@ -59,10 +72,11 @@ public static class SaveManager
                 Flags = flags.ToElements(),
                 Inventory = inventory.ToSave(),
             };
-            using FileAccess f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
+            string path = PathFor(slot);
+            using FileAccess f = FileAccess.Open(path, FileAccess.ModeFlags.Write);
             if (f == null)
             {
-                error = $"无法写入 {SavePath}（{FileAccess.GetOpenError()}）";
+                error = $"无法写入 {path}（{FileAccess.GetOpenError()}）";
                 return false;
             }
             f.StoreString(JsonSerializer.Serialize(payload, Options));
@@ -75,26 +89,30 @@ public static class SaveManager
         }
     }
 
-    public static SaveData? Load()
+    public static SaveData? Load(int slot = AutoSlot)
     {
-        if (!Exists()) return null;
+        if (!Exists(slot)) return null;
         try
         {
-            string json = FileAccess.GetFileAsString(SavePath);
+            string json = FileAccess.GetFileAsString(PathFor(slot));
             return JsonSerializer.Deserialize<SaveData>(json, Options);
         }
         catch (Exception ex)
         {
-            GD.PushWarning($"[SaveManager] 存档解析失败：{ex.Message}");
+            GD.PushWarning($"[SaveManager] 槽 {slot} 解析失败：{ex.Message}");
             return null;
         }
     }
 
-    public static string Describe()
+    /// <summary>槽位摘要，没有存档返回空串。</summary>
+    public static string Describe(int slot)
     {
-        SaveData? d = Load();
+        SaveData? d = Load(slot);
         if (d == null) return "";
-        string cp = string.IsNullOrEmpty(d.CheckpointId) ? "" : $"　[{d.CheckpointId}]";
-        return $"上次停在：{d.ChapterId}{cp}　{d.SavedAt}";
+        string chapter = string.IsNullOrEmpty(d.ChapterId) ? "未知章节" : d.ChapterId;
+        int min = d.PlayTimeSec / 60;
+        return $"{chapter}　{min} 分钟　{d.SavedAt}";
     }
+
+    public static string SlotName(int slot) => slot == AutoSlot ? "自动存档" : $"手动存档 {slot}";
 }

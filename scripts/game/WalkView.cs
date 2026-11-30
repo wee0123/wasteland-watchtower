@@ -13,6 +13,9 @@ public partial class WalkView : Control
 {
     public const float ScreenW = 1920f;
     private const float FloorY = 812f;
+    /// <summary>角色占屏高约 30%（策划要求 1/4–1/3）。</summary>
+    private const float ActorW = 120f;
+    private const float ActorH = 320f;
     private const float Speed = 560f;
     private const float Edge = 90f;
     private const float Reach = 110f;
@@ -21,6 +24,7 @@ public partial class WalkView : Control
 
     private Control _world = null!;
     private ColorRect _bg = null!;
+    private ColorRect _floorFill = null!;
     private ColorRect _floorLine = null!;
     private Control _actor = null!;
     private Label _prompt = null!;
@@ -56,6 +60,15 @@ public partial class WalkView : Control
         };
         _world.AddChild(_bg);
 
+        _floorFill = new ColorRect
+        {
+            Color = new Color(0.10f, 0.11f, 0.13f),
+            Position = new Vector2(0, FloorY),
+            Size = new Vector2(ScreenW, 1080 - FloorY),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _world.AddChild(_floorFill);
+
         _floorLine = new ColorRect
         {
             Color = new Color(0.22f, 0.23f, 0.26f),
@@ -65,18 +78,18 @@ public partial class WalkView : Control
         };
         _world.AddChild(_floorLine);
 
-        _actor = new Control { Position = new Vector2(_x, FloorY - 150), Size = new Vector2(56, 150) };
+        _actor = new Control { Position = new Vector2(_x, FloorY - ActorH), Size = new Vector2(ActorW, ActorH) };
         _actor.AddChild(new ColorRect
         {
             Color = new Color(0.72f, 0.56f, 0.32f),
-            Size = new Vector2(56, 150),
+            Size = new Vector2(ActorW, ActorH),
             MouseFilter = MouseFilterEnum.Ignore,
         });
         _actor.AddChild(new ColorRect
         {
             Color = new Color(0.95f, 0.85f, 0.55f),
-            Position = new Vector2(14, 18),
-            Size = new Vector2(28, 16),
+            Position = new Vector2(ActorW * 0.25f, ActorH * 0.12f),
+            Size = new Vector2(ActorW * 0.5f, ActorH * 0.11f),
             MouseFilter = MouseFilterEnum.Ignore,
         });
         _world.AddChild(_actor);
@@ -123,6 +136,7 @@ public partial class WalkView : Control
 
         _levelW = Mathf.Max(1f, location.Width) * ScreenW;
         _bg.Size = new Vector2(_levelW, 1080f);
+        _floorFill.Size = new Vector2(_levelW, 1080f - FloorY);
         _floorLine.Size = new Vector2(_levelW, 4);
 
         RebuildDashes();
@@ -139,8 +153,8 @@ public partial class WalkView : Control
             float mx = it.X / 100f * _levelW;
             var holder = new Control
             {
-                Position = new Vector2(mx - 70, FloorY - 210),
-                Size = new Vector2(140, 210),
+                Position = new Vector2(mx - 70, FloorY - 270),
+                Size = new Vector2(140, 270),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
 
@@ -177,7 +191,7 @@ public partial class WalkView : Control
         _x = _remember.TryGetValue(_curKey, out float last)
             ? Mathf.Clamp(last, Edge, _levelW - Edge)
             : Mathf.Clamp(_levelW * 0.42f, Edge, _levelW - Edge);
-        _actor.Position = new Vector2(_x - 28, FloorY - 150);
+        _actor.Position = new Vector2(_x - ActorW / 2f, FloorY - ActorH);
         UpdateCamera();
         UpdateProximity();
     }
@@ -226,7 +240,7 @@ public partial class WalkView : Control
             if (dir != 0)
             {
                 _x = Mathf.Clamp(_x + dir * Speed * (float)delta, Edge, _levelW - Edge);
-                _actor.Position = new Vector2(_x - 28, FloorY - 150);
+                _actor.Position = new Vector2(_x - ActorW / 2f, FloorY - ActorH);
                 UpdateCamera();
                 UpdateProximity();
             }
@@ -272,14 +286,14 @@ public partial class WalkView : Control
 
         _prompt.Visible = true;
         _prompt.Text = $"[E] {_near.Label}";
-        _prompt.Position = new Vector2(_near.X / 100f * _levelW - 110, FloorY - 268);
+        _prompt.Position = new Vector2(_near.X / 100f * _levelW - 110, FloorY - ActorH - 70);
     }
 
     /// <summary>调试用：把角色放到场景的某个比例位置（0-1）。</summary>
     public void SetPlayerRatio(float ratio)
     {
         _x = Mathf.Clamp(ratio * _levelW, Edge, _levelW - Edge);
-        _actor.Position = new Vector2(_x - 28, FloorY - 150);
+        _actor.Position = new Vector2(_x - ActorW / 2f, FloorY - ActorH);
         UpdateCamera();
         UpdateProximity();
     }
