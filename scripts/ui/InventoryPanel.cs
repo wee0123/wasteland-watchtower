@@ -131,18 +131,27 @@ public partial class InventoryPanel : Control
         };
         _detail.AddChild(rule);
 
+        // 公告这类信息物品全文较长，描述区要能滚动
+        var scroll = new ScrollContainer
+        {
+            Position = new Vector2(20, 118),
+            Size = new Vector2(516, 500),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        _detail.AddChild(scroll);
+
         _detailDesc = new Label
         {
             Text = "",
-            Position = new Vector2(28, 126),
-            Size = new Vector2(500, 480),
+            CustomMinimumSize = new Vector2(492, 0),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             VerticalAlignment = VerticalAlignment.Top,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _detailDesc.AddThemeFontSizeOverride("font_size", 20);
         _detailDesc.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.90f));
-        _detail.AddChild(_detailDesc);
+        scroll.AddChild(_detailDesc);
     }
 
     public bool IsOpen => Visible;

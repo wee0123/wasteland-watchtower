@@ -1,8 +1,44 @@
 {
-  "id_card":      { "id": "id_card", "name": "身份卡", "kind": "key", "desc": "从荒地尸体上找到的旧工牌。照片磨没了，条形码还能刷开塔下镇的闸机。" },
-  "key_part":     { "id": "key_part", "name": "钥匙部件", "kind": "key", "desc": "三段式机械钥匙的一段。集齐三把才能拼成电梯钥匙。" },
-  "core":         { "id": "core", "name": "火花塔备用能源", "kind": "key", "desc": "从辐射区的核心残骸里取出的罐体，还在缓慢呼吸式发光。" },
-  "rad_medicine": { "id": "rad_medicine", "name": "抗辐射药", "kind": "consumable", "desc": "黄色标识的注射剂。地下病房的人需要它。" },
-  "wine":         { "id": "wine", "name": "酒", "kind": "consumable", "desc": "旧玻璃瓶，标签早就脱落了。老兵很想要。" },
-  "song":         { "id": "song", "name": "妈妈的歌", "kind": "info", "desc": "一段记在脑海里的旋律。小男孩想再听一次。" }
+  "id_card": {
+    "id": "id_card",
+    "name": "身份卡",
+    "kind": "key",
+    "desc": "从荒地尸体上找到的旧工牌。照片磨没了，条形码还能刷开塔下镇的闸机。"
+  },
+  "key_part": {
+    "id": "key_part",
+    "name": "钥匙部件",
+    "kind": "key",
+    "desc": "三段式机械钥匙的一段。集齐三把才能拼成电梯钥匙。"
+  },
+  "core": {
+    "id": "core",
+    "name": "火花塔备用能源",
+    "kind": "key",
+    "desc": "从辐射区的核心残骸里取出的罐体，还在缓慢呼吸式发光。"
+  },
+  "rad_medicine": {
+    "id": "rad_medicine",
+    "name": "抗辐射药",
+    "kind": "consumable",
+    "desc": "黄色标识的注射剂。地下病房的人需要它。"
+  },
+  "wine": {
+    "id": "wine",
+    "name": "酒",
+    "kind": "consumable",
+    "desc": "旧玻璃瓶，标签早就脱落了。老兵很想要。"
+  },
+  "song": {
+    "id": "song",
+    "name": "妈妈的歌",
+    "kind": "info",
+    "desc": "一段记在脑海里的旋律。小男孩想再听一次。"
+  },
+  "notice": {
+    "id": "notice",
+    "name": "避难所公告",
+    "kind": "info",
+    "desc": "【2026-12-06】关于避难所三十天封闭测试的说明\n【2027-01-06】关于封闭测试时间延长的公告\n【2027-03-06】保持信心，封闭不会永远持续（已被涂满脏话）\n【2027-02-06】避难所中的新年新气象\n【2027-05-12】警惕！以下为谣言！\n\n五份告示叠在一起，边角被风扯得发毛。最上面那份的红章已经晕开。"
+  }
 }

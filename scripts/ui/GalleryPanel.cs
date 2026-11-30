@@ -84,6 +84,7 @@ public partial class GalleryPanel : Control
     private static List<(string id, string title)> LoadEndings()
     {
         var res = new List<(string, string)>();
+        var seen = new HashSet<string>();
         foreach (string file in new[] { "chap-1-shelter", "chap-2-tower" })
         {
             ChapterData data;
@@ -95,6 +96,7 @@ public partial class GalleryPanel : Control
                 if (n.Type != "ending") continue;
                 if (string.IsNullOrEmpty(n.Ending)) continue;
                 if (!string.IsNullOrEmpty(n.NextChapter)) continue;   // 章末衔接不算结局
+                if (!seen.Add(n.Ending)) continue;                    // 同一结局跨章只算一条
                 res.Add((n.Ending, n.Title));
             }
         }

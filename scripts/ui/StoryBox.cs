@@ -21,6 +21,11 @@ public partial class StoryBox : Control
     private Label _hint = null!;
     private VBoxContainer _choiceBox = null!;
     private Button _catcher = null!;
+    private Panel _panel = null!;
+    private Panel _portrait = null!;
+    private ColorRect _portraitBlock = null!;
+    private Label _portraitInitial = null!;
+    private Label _portraitName = null!;
 
     private readonly List<(string speaker, string text)> _pages = new();
     private List<OptionEntry>? _options;
@@ -62,15 +67,15 @@ public partial class StoryBox : Control
         _catcher.Pressed += Advance;
         AddChild(_catcher);
 
-        var panel = new Panel
+        _panel = new Panel
         {
             MouseFilter = MouseFilterEnum.Ignore,
             Position = new Vector2(80, 676),
             Size = new Vector2(1760, 336),
         };
-        panel.AddThemeStyleboxOverride("panel",
+        _panel.AddThemeStyleboxOverride("panel",
             UiTheme.Panel(new Color(0.04f, 0.05f, 0.07f, 0.92f), new Color(0.45f, 0.62f, 0.78f, 0.55f), 6));
-        AddChild(panel);
+        AddChild(_panel);
 
         _speaker = new Label
         {
@@ -105,7 +110,7 @@ public partial class StoryBox : Control
         _text.AddThemeFontSizeOverride("normal_font_size", 30);
         _text.AddThemeColorOverride("default_color", new Color(0.93f, 0.94f, 0.96f));
         _text.AddThemeConstantOverride("line_separation", 12);
-        panel.AddChild(_text);
+        _panel.AddChild(_text);
 
         _hint = new Label
         {
@@ -116,7 +121,7 @@ public partial class StoryBox : Control
         _hint.AddThemeFontSizeOverride("font_size", 18);
         _hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.68f, 0.80f));
         _hint.Visible = false;
-        panel.AddChild(_hint);
+        _panel.AddChild(_hint);
 
         _choiceBox = new VBoxContainer
         {
@@ -127,6 +132,80 @@ public partial class StoryBox : Control
         _choiceBox.AddThemeConstantOverride("separation", 12);
         _choiceBox.Visible = false;
         AddChild(_choiceBox);
+
+        BuildPortrait();
+    }
+
+    /// <summary>右侧立绘占位（策划第 8 条：极乐迪斯科式布局，美术未到位先用色块）。</summary>
+    private void BuildPortrait()
+    {
+        _portrait = new Panel
+        {
+            Position = new Vector2(1320, 168),
+            Size = new Vector2(520, 476),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _portrait.AddThemeStyleboxOverride("panel",
+            UiTheme.Panel(new Color(0.05f, 0.06f, 0.08f, 0.92f), new Color(0.42f, 0.52f, 0.64f, 0.55f), 6));
+        AddChild(_portrait);
+
+        _portraitBlock = new ColorRect
+        {
+            Position = new Vector2(20, 20),
+            Size = new Vector2(480, 350),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _portrait.AddChild(_portraitBlock);
+
+        _portraitInitial = new Label
+        {
+            Position = new Vector2(20, 20),
+            Size = new Vector2(480, 350),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _portraitInitial.AddThemeFontSizeOverride("font_size", 96);
+        _portraitInitial.AddThemeColorOverride("font_color", new Color(0.06f, 0.07f, 0.09f, 0.85f));
+        _portrait.AddChild(_portraitInitial);
+
+        _portraitName = new Label
+        {
+            Position = new Vector2(20, 392),
+            Size = new Vector2(480, 48),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _portraitName.AddThemeFontSizeOverride("font_size", 26);
+        _portraitName.AddThemeColorOverride("font_color", new Color(0.88f, 0.80f, 0.58f));
+        _portrait.AddChild(_portraitName);
+    }
+
+    /// <summary>有说话人时对话框让出右侧给立绘。</summary>
+    private void ApplyLayout(bool withPortrait, string speaker)
+    {
+        float w = withPortrait ? 1180f : 1760f;
+        _panel.Size = new Vector2(w, 336);
+        _text.Size = new Vector2(w - 56, 250);
+        _hint.Position = new Vector2(w - 200, 286);
+        _choiceBox.Position = new Vector2(80 + (w - 860) / 2f, 280);
+
+        _portrait.Visible = withPortrait;
+        if (!withPortrait) return;
+
+        _portraitName.Text = speaker ?? "";
+        _portraitInitial.Text = string.IsNullOrEmpty(speaker) ? "？" : speaker[..1];
+        _portraitBlock.Color = ColorFor(speaker ?? "");
+    }
+
+    /// <summary>按名字散列出一个稳定的占位色，保证同一角色换场景不变色。</summary>
+    private static Color ColorFor(string name)
+    {
+        int h = 0;
+        foreach (char c in name) h = (h * 31 + c) & 0x7fffffff;
+        float hue = h % 360 / 360f;
+        return Color.FromHsv(hue, 0.32f, 0.58f);
     }
 
     public void ShowText(string title, IEnumerable<string> pages, Action onDone)
@@ -180,6 +259,7 @@ public partial class StoryBox : Control
         _speaker.Text = string.IsNullOrEmpty(page.speaker) ? "" : $"【{page.speaker}】";
         _speaker.Visible = !string.IsNullOrEmpty(page.speaker);
         _plate.Visible = _speaker.Visible;
+        ApplyLayout(_speaker.Visible, page.speaker);
         _current = page.text;
         _revealed = 0;
         _typing = _current.Length > 0;

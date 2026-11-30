@@ -438,11 +438,11 @@ public partial class GameScreen : Control
     /// <summary>调试用：塞几个示例物品并打开背包。</summary>
     public void ShowBagForDebug()
     {
-        foreach (string id in new[] { "id_card", "key_part", "key_part", "rad_medicine", "wine", "song" })
+        foreach (string id in new[] { "id_card", "key_part", "key_part", "rad_medicine", "wine", "song", "notice" })
             _inventory.Add(id);
         _bag.Configure(_chapter, _inventory);
         if (!_bag.IsOpen) _bag.Toggle();
-        _bag.SelectForDebug("key_part");
+        _bag.SelectForDebug("notice");
     }
     /// <summary>调试用：报告关键控件的实际尺寸（锚点算错会变成 0）。</summary>
     public string DebugUiSizes()

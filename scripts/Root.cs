@@ -101,6 +101,12 @@ public partial class Root : Control
             return;
         }
 
+        if (IsArg("--dialog"))
+        {
+            _ = ShotDialog();
+            return;
+        }
+
         if (IsArg("--shot2"))
         {
             _ = Shot2();
@@ -384,6 +390,22 @@ public partial class Root : Control
     {
         await ToSignal(GetTree().CreateTimer(3.0), Timer.SignalName.Timeout);
         GD.Print("[fade] quit");
+        GetTree().Quit();
+    }
+
+    private async Task ShotDialog()
+    {
+        StartGame(false);
+        _game?.EnterCh2ForDebug();
+        _game?.JumpTo("ch2-gatekeeper");
+
+        await ToSignal(GetTree().CreateTimer(0.35), Timer.SignalName.Timeout);
+        _game?.DebugAdvanceStory();
+        await ToSignal(GetTree().CreateTimer(0.45), Timer.SignalName.Timeout);
+
+        Image img = GetViewport().GetTexture().GetImage();
+        Error err = img.SavePng("res://.shot.png");
+        GD.Print($"[shot] dialog err={err}");
         GetTree().Quit();
     }
 
