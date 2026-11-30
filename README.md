@@ -31,21 +31,20 @@ godot --path . -- --shots
 ## 目录
 
 ```
-scripts/core/     Flags、条件表达式、章节数据、节点执行器、存档
+scripts/core/     Flags、条件表达式、章节数据、节点执行器、存档、物品表
 scripts/game/     GameScreen（装配）、WalkView（横版场景）
-scripts/ui/       StoryBox、MapPanel、ConfirmPanel、TransitionLayer、Backlog、调试台、主界面、设置
+scripts/ui/       StoryBox、MapPanel、InventoryPanel、ConfirmPanel、TransitionLayer、Backlog、调试台、主界面、设置
 data/chapters/    章节数据（唯一的剧情来源）
-docs/             需求对照清单、运行截图
+data/items.json   全局物品表
 tools/            导出与模板获取脚本
 ```
 
-## 文档
+> 需求清单、架构说明与运行截图属于团队内部资料，**不纳入本仓库**（本地 `docs/` 保留）。
 
-| 文件 | 内容 |
-|---|---|
-| `docs/需求对照清单.md` | **对照团队程序需求的完成度清单（策划侧请先看这个）** |
-| `docs/架构说明.md` | 架构说明与踩坑记录 |
-| `shouwang_requirements_v1.md`、`v2.md`（本地，未入库） | **已作废**，保留仅供追溯 |
+## 开发环境
+
+- Godot **4.7.2 .NET**
+- .NET 8 SDK
 
 ## 导出
 
