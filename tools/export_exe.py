@@ -54,9 +54,14 @@ def main() -> int:
         )
     print(f"[ok] 模板齐全：{TEMPLATE_DIR}")
 
-    data = ROOT / "runtime" / "game_data.json"
-    if not data.exists():
-        return fail("缺少 runtime/game_data.json，先跑 tools/build_data.py")
+    # v3 引擎的剧情数据在 data/chapters/ 与 data/items.json，由 export_filter 打进 pck；
+    # 这里只检查它们在不在，避免导出一个跑不起来的包。
+    chapters = ROOT / "data" / "chapters"
+    if not chapters.exists() or not any(chapters.glob("*.json")):
+        return fail(f"找不到章节数据：{chapters}")
+    if not (ROOT / "data" / "items.json").exists():
+        return fail("找不到 data/items.json（全局物品表）")
+    print(f"[ok] 章节数据：{[p.name for p in sorted(chapters.glob('*.json'))]}")
 
     BUILD.mkdir(exist_ok=True)
     preset = "Windows Desktop"
