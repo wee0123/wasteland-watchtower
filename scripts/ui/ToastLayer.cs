@@ -14,10 +14,11 @@ public partial class ToastLayer : Control
         MouseFilter = MouseFilterEnum.Ignore;
         ZIndex = 55;
 
+        // 右侧被对话面板占着，提示条居中在左半屏，避免压到面板
         var holder = new CenterContainer
         {
-            Position = new Vector2(0, 196),
-            Size = new Vector2(1920, 70),
+            Position = new Vector2(0, 190),
+            Size = new Vector2(1120, 70),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(holder);

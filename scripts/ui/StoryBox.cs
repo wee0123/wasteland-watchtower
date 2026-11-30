@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace Shouwang;
 
 /// <summary>
-/// 对话框：逐字显示（标点停顿）、点击跳过 / 翻页、页末出选项。
-/// 支持旁白与角色名，每显示一页回吐一次给历史记录。
+/// 对话层（按策划手绘稿）：
+///   右侧竖长对话框：上方累积显示对话/旁白，下方排列选项；
+///   左侧偏上是角色立绘位（美术未到位时用色块 + 首字占位）。
+/// 逐字显示，点击/空格补全当前句，再点推进下一句。
 /// </summary>
 public partial class StoryBox : Control
 {
@@ -15,17 +16,33 @@ public partial class StoryBox : Control
     private const float PauseDelay = 0.14f;
     private const string PauseChars = "，。！？；：、…—（）《》「」“”";
 
-    private RichTextLabel _text = null!;
-    private Label _speaker = null!;
-    private Panel _plate = null!;
-    private Label _hint = null!;
-    private VBoxContainer _choiceBox = null!;
-    private Button _catcher = null!;
+    // 版式
+    private const float PanelX = 1150f;
+    private const float PanelY = 120f;
+    private const float PanelW = 706f;
+    private const float PanelH = 840f;
+    private const float PadX = 26f;
+    private const float LogH = 470f;
+    private const float PortraitX = 620f;
+    private const float PortraitY = 150f;
+    private const float PortraitW = 450f;
+    private const float PortraitH = 570f;
+
+    private ColorRect _scrim = null!;
+
     private Panel _panel = null!;
     private Panel _portrait = null!;
     private ColorRect _portraitBlock = null!;
     private Label _portraitInitial = null!;
     private Label _portraitName = null!;
+    private ScrollContainer _scroll = null!;
+    private VBoxContainer _log = null!;
+    private Label _hint = null!;
+    private VBoxContainer _choiceBox = null!;
+    private Button _catcher = null!;
+
+    /// <summary>当前正在逐字显示的那一条。</summary>
+    private RichTextLabel _active = null!;
 
     private readonly List<(string speaker, string text)> _pages = new();
     private List<OptionEntry>? _options;
@@ -49,7 +66,6 @@ public partial class StoryBox : Control
 
     public override void _Ready()
     {
-        // 设计空间固定 1920×1080：给死尺寸，避免锚点算出 0 尺寸导致点击失效
         Position = Vector2.Zero;
         Size = new Vector2(1920, 1080);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -67,146 +83,117 @@ public partial class StoryBox : Control
         _catcher.Pressed += Advance;
         AddChild(_catcher);
 
-        _panel = new Panel
+        // 对话时压暗场景，立绘和主角重叠才不会显得错乱
+        _scrim = new ColorRect
         {
-            MouseFilter = MouseFilterEnum.Ignore,
-            Position = new Vector2(80, 676),
-            Size = new Vector2(1760, 336),
-        };
-        _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Panel(new Color(0.04f, 0.05f, 0.07f, 0.92f), new Color(0.45f, 0.62f, 0.78f, 0.55f), 6));
-        AddChild(_panel);
-
-        _speaker = new Label
-        {
-            Position = new Vector2(56, 640),
+            Color = new Color(0f, 0f, 0f, 0.45f),
+            Position = Vector2.Zero,
+            Size = new Vector2(1920, 1080),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _speaker.AddThemeFontSizeOverride("font_size", 26);
-        _speaker.AddThemeColorOverride("font_color", new Color(0.88f, 0.78f, 0.52f));
-        AddChild(_speaker);
-
-        var plate = new Panel
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            Position = new Vector2(40, 630),
-            Size = new Vector2(300, 52),
-            Visible = false,
-        };
-        plate.AddThemeStyleboxOverride("panel",
-            UiTheme.Panel(new Color(0.06f, 0.07f, 0.09f, 0.95f), new Color(0.45f, 0.62f, 0.78f, 0.45f), 4));
-        AddChild(plate);
-        _plate = plate;
-        MoveChild(_speaker, plate.GetIndex() + 1);
-
-        _text = new RichTextLabel
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            Position = new Vector2(28, 24),
-            Size = new Vector2(1704, 250),
-            ScrollActive = false,
-            FitContent = false,
-        };
-        _text.AddThemeFontSizeOverride("normal_font_size", 30);
-        _text.AddThemeColorOverride("default_color", new Color(0.93f, 0.94f, 0.96f));
-        _text.AddThemeConstantOverride("line_separation", 12);
-        _panel.AddChild(_text);
-
-        _hint = new Label
-        {
-            Text = "点击继续  ▸",
-            MouseFilter = MouseFilterEnum.Ignore,
-            Position = new Vector2(1560, 286),
-        };
-        _hint.AddThemeFontSizeOverride("font_size", 18);
-        _hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.68f, 0.80f));
-        _hint.Visible = false;
-        _panel.AddChild(_hint);
-
-        _choiceBox = new VBoxContainer
-        {
-            Position = new Vector2(530, 280),
-            Size = new Vector2(860, 0),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _choiceBox.AddThemeConstantOverride("separation", 12);
-        _choiceBox.Visible = false;
-        AddChild(_choiceBox);
+        AddChild(_scrim);
 
         BuildPortrait();
+        BuildPanel();
     }
 
-    /// <summary>右侧立绘占位（策划第 8 条：极乐迪斯科式布局，美术未到位先用色块）。</summary>
     private void BuildPortrait()
     {
         _portrait = new Panel
         {
-            Position = new Vector2(1320, 168),
-            Size = new Vector2(520, 476),
+            Position = new Vector2(PortraitX, PortraitY),
+            Size = new Vector2(PortraitW, PortraitH),
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = false,
         };
         _portrait.AddThemeStyleboxOverride("panel",
-            UiTheme.Panel(new Color(0.05f, 0.06f, 0.08f, 0.92f), new Color(0.42f, 0.52f, 0.64f, 0.55f), 6));
+            UiTheme.Panel(new Color(0.05f, 0.06f, 0.08f, 0.90f), new Color(0.42f, 0.52f, 0.64f, 0.5f), 6));
         AddChild(_portrait);
 
         _portraitBlock = new ColorRect
         {
-            Position = new Vector2(20, 20),
-            Size = new Vector2(480, 350),
+            Position = new Vector2(16, 16),
+            Size = new Vector2(PortraitW - 32, PortraitH - 96),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _portrait.AddChild(_portraitBlock);
 
         _portraitInitial = new Label
         {
-            Position = new Vector2(20, 20),
-            Size = new Vector2(480, 350),
+            Position = new Vector2(16, 16),
+            Size = new Vector2(PortraitW - 32, PortraitH - 96),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _portraitInitial.AddThemeFontSizeOverride("font_size", 96);
-        _portraitInitial.AddThemeColorOverride("font_color", new Color(0.06f, 0.07f, 0.09f, 0.85f));
+        _portraitInitial.AddThemeFontSizeOverride("font_size", 120);
+        _portraitInitial.AddThemeColorOverride("font_color", new Color(0.06f, 0.07f, 0.09f, 0.8f));
         _portrait.AddChild(_portraitInitial);
 
         _portraitName = new Label
         {
-            Position = new Vector2(20, 392),
-            Size = new Vector2(480, 48),
+            Position = new Vector2(16, PortraitH - 68),
+            Size = new Vector2(PortraitW - 32, 48),
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _portraitName.AddThemeFontSizeOverride("font_size", 26);
-        _portraitName.AddThemeColorOverride("font_color", new Color(0.88f, 0.80f, 0.58f));
+        _portraitName.AddThemeFontSizeOverride("font_size", 27);
+        _portraitName.AddThemeColorOverride("font_color", new Color(0.90f, 0.82f, 0.60f));
         _portrait.AddChild(_portraitName);
     }
 
-    /// <summary>有说话人时对话框让出右侧给立绘。</summary>
-    private void ApplyLayout(bool withPortrait, string speaker)
+    private void BuildPanel()
     {
-        float w = withPortrait ? 1180f : 1760f;
-        _panel.Size = new Vector2(w, 336);
-        _text.Size = new Vector2(w - 56, 250);
-        _hint.Position = new Vector2(w - 200, 286);
-        _choiceBox.Position = new Vector2(80 + (w - 860) / 2f, 280);
+        _panel = new Panel
+        {
+            Position = new Vector2(PanelX, PanelY),
+            Size = new Vector2(PanelW, PanelH),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Panel(new Color(0.04f, 0.05f, 0.07f, 0.93f), new Color(0.45f, 0.62f, 0.78f, 0.55f), 6));
+        AddChild(_panel);
 
-        _portrait.Visible = withPortrait;
-        if (!withPortrait) return;
+        _scroll = new ScrollContainer
+        {
+            Position = new Vector2(PadX, 24),
+            Size = new Vector2(PanelW - PadX * 2, LogH),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _panel.AddChild(_scroll);
 
-        _portraitName.Text = speaker ?? "";
-        _portraitInitial.Text = string.IsNullOrEmpty(speaker) ? "？" : speaker[..1];
-        _portraitBlock.Color = ColorFor(speaker ?? "");
+        _log = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(PanelW - PadX * 2 - 16, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _log.AddThemeConstantOverride("separation", 14);
+        _scroll.AddChild(_log);
+
+        _hint = new Label
+        {
+            Text = "点击继续  ▸",
+            Position = new Vector2(PanelW - PadX - 190, 502),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _hint.AddThemeFontSizeOverride("font_size", 17);
+        _hint.AddThemeColorOverride("font_color", new Color(0.55f, 0.68f, 0.80f));
+        _panel.AddChild(_hint);
+
+        _choiceBox = new VBoxContainer
+        {
+            Position = new Vector2(PadX, 540),
+            Size = new Vector2(PanelW - PadX * 2, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _choiceBox.AddThemeConstantOverride("separation", 10);
+        _panel.AddChild(_choiceBox);
     }
 
-    /// <summary>按名字散列出一个稳定的占位色，保证同一角色换场景不变色。</summary>
-    private static Color ColorFor(string name)
-    {
-        int h = 0;
-        foreach (char c in name) h = (h * 31 + c) & 0x7fffffff;
-        float hue = h % 360 / 360f;
-        return Color.FromHsv(hue, 0.32f, 0.58f);
-    }
+    // ---------- 对外接口 ----------
 
     public void ShowText(string title, IEnumerable<string> pages, Action onDone)
     {
@@ -232,9 +219,12 @@ public partial class StoryBox : Control
         Start(list, options, onPick, onDone ?? (() => { }));
     }
 
+    // ---------- 内部 ----------
+
     private void Start(List<(string, string)> pages, List<OptionEntry>? options,
                        Action<string>? onPick, Action onDone)
     {
+        ClearLog();
         _pages.Clear();
         _pages.AddRange(pages);
         _options = options;
@@ -242,8 +232,10 @@ public partial class StoryBox : Control
         _onDone = onDone;
         _index = 0;
         _optionsShown = false;
+        _choiceBox.Visible = false;
         ClearChoices();
         Visible = true;
+        _scrim.Visible = true;
 
         if (_pages.Count == 0)
         {
@@ -256,29 +248,96 @@ public partial class StoryBox : Control
 
     private void ShowPage((string speaker, string text) page)
     {
-        _speaker.Text = string.IsNullOrEmpty(page.speaker) ? "" : $"【{page.speaker}】";
-        _speaker.Visible = !string.IsNullOrEmpty(page.speaker);
-        _plate.Visible = _speaker.Visible;
-        ApplyLayout(_speaker.Visible, page.speaker);
+        ApplyPortrait(page.speaker);
+
+        _active = AddBlock(page.speaker, page.text);
         _current = page.text;
         _revealed = 0;
         _typing = _current.Length > 0;
         _timer = 0;
         _delay = BaseDelay;
-        _text.Text = _current;
-        _text.VisibleCharacters = 0;
+        _active.VisibleCharacters = 0;
         _hint.Visible = false;
         LineShown?.Invoke(page.speaker, page.text);
+
         if (!_typing)
         {
-            _text.VisibleCharacters = -1;
+            _active.VisibleCharacters = -1;
             _hint.Visible = true;
         }
+        ScrollToBottom();
+    }
+
+    /// <summary>往右侧面板里追加一条（不覆盖上一条，形成 A/B 交替的记录块）。</summary>
+    private RichTextLabel AddBlock(string speaker, string text)
+    {
+        var block = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        block.AddThemeConstantOverride("separation", 4);
+        _log.AddChild(block);
+
+        if (!string.IsNullOrEmpty(speaker))
+        {
+            var name = new Label
+            {
+                Text = $"{speaker}：",
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            name.AddThemeFontSizeOverride("font_size", 20);
+            name.AddThemeColorOverride("font_color", new Color(0.88f, 0.78f, 0.52f));
+            block.AddChild(name);
+        }
+
+        var label = new RichTextLabel
+        {
+            BbcodeEnabled = false,
+            ScrollActive = false,
+            FitContent = true,
+            CustomMinimumSize = new Vector2(PanelW - PadX * 2 - 20, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontSizeOverride("normal_font_size", 24);
+        label.AddThemeColorOverride("default_color",
+            string.IsNullOrEmpty(speaker) ? new Color(0.80f, 0.84f, 0.88f) : new Color(0.93f, 0.94f, 0.96f));
+        label.AddThemeConstantOverride("line_separation", 8);
+        label.Text = text;
+        block.AddChild(label);
+        return label;
+    }
+
+    private void ApplyPortrait(string speaker)
+    {
+        bool has = !string.IsNullOrEmpty(speaker);
+        _portrait.Visible = has;
+        if (!has) return;
+
+        _portraitName.Text = speaker;
+        _portraitInitial.Text = speaker[..1];
+        _portraitBlock.Color = ColorFor(speaker);
+    }
+
+    /// <summary>按名字散列出一个稳定占位色，同一角色换场景不变色。</summary>
+    private static Color ColorFor(string name)
+    {
+        int h = 0;
+        foreach (char c in name) h = (h * 31 + c) & 0x7fffffff;
+        return Color.FromHsv(h % 360 / 360f, 0.32f, 0.58f);
+    }
+
+    private void ScrollToBottom()
+    {
+        // 等布局算完再滚，否则拿到的是上一帧的最大值
+        CallDeferred(nameof(DoScrollToBottom));
+    }
+
+    private void DoScrollToBottom()
+    {
+        if (!IsInstanceValid(_scroll)) return;
+        _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue;
     }
 
     public override void _Process(double delta)
     {
-        if (!Visible || !_typing) return;
+        if (!Visible || !_typing || _active == null) return;
         _timer += (float)delta;
         int guard = 0;
         while (_typing && _timer >= _delay && guard++ < 4096)
@@ -289,17 +348,18 @@ public partial class StoryBox : Control
             {
                 _revealed = _current.Length;
                 _typing = false;
-                _text.VisibleCharacters = -1;
+                _active.VisibleCharacters = -1;
                 _hint.Visible = true;
+                ScrollToBottom();
                 break;
             }
-            _text.VisibleCharacters = _revealed;
+            _active.VisibleCharacters = _revealed;
             char c = _current[_revealed - 1];
             _delay = BaseDelay + (PauseChars.Contains(c) ? PauseDelay : 0f);
         }
     }
 
-    /// <summary>调试用：等价于点击一次（补全打字 / 翻页 / 出选项）。</summary>
+    /// <summary>调试用：等价于点击一次（补全打字 / 推进 / 出选项）。</summary>
     public void DebugAdvance() => Advance();
 
     private void Advance()
@@ -310,8 +370,9 @@ public partial class StoryBox : Control
         {
             _typing = false;
             _revealed = _current.Length;
-            _text.VisibleCharacters = -1;
+            if (_active != null) _active.VisibleCharacters = -1;
             _hint.Visible = true;
+            ScrollToBottom();
             return;
         }
 
@@ -347,17 +408,18 @@ public partial class StoryBox : Control
             var row = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", 4);
             _choiceBox.AddChild(row);
+
             var btn = new Button
             {
                 Text = opt.Text,
-                CustomMinimumSize = new Vector2(860, 60),
+                CustomMinimumSize = new Vector2(PanelW - PadX * 2 - 8, 58),
                 Alignment = HorizontalAlignment.Left,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Stop,
                 FocusMode = entry.Enabled ? FocusModeEnum.All : FocusModeEnum.None,
                 Disabled = !entry.Enabled,
             };
-            btn.AddThemeFontSizeOverride("font_size", 22);
+            btn.AddThemeFontSizeOverride("font_size", 20);
 
             var style = new StyleBoxFlat
             {
@@ -366,7 +428,7 @@ public partial class StoryBox : Control
             };
             style.SetBorderWidthAll(1);
             style.SetCornerRadiusAll(4);
-            style.SetContentMarginAll(16);
+            style.SetContentMarginAll(14);
             btn.AddThemeStyleboxOverride("normal", style);
 
             var focusStyle = (StyleBoxFlat)style.Duplicate();
@@ -376,10 +438,8 @@ public partial class StoryBox : Control
             btn.AddThemeStyleboxOverride("hover", focusStyle);
             btn.AddThemeStyleboxOverride("focus", focusStyle);
 
-            // 按钮先入 row，缺物品提示才能显示在它下方
             row.AddChild(btn);
 
-            // 不可选：置灰 + 下方提示缺什么（策划第 9 条）
             if (!entry.Enabled)
             {
                 btn.AddThemeColorOverride("font_disabled_color", new Color(0.42f, 0.45f, 0.50f));
@@ -390,7 +450,7 @@ public partial class StoryBox : Control
                 };
                 disabled.SetBorderWidthAll(1);
                 disabled.SetCornerRadiusAll(4);
-                disabled.SetContentMarginAll(16);
+                disabled.SetContentMarginAll(14);
                 btn.AddThemeStyleboxOverride("disabled", disabled);
 
                 if (!string.IsNullOrEmpty(entry.Reason))
@@ -400,7 +460,7 @@ public partial class StoryBox : Control
                         Text = "　↳ " + entry.Reason,
                         MouseFilter = MouseFilterEnum.Ignore,
                     };
-                    why.AddThemeFontSizeOverride("font_size", 17);
+                    why.AddThemeFontSizeOverride("font_size", 15);
                     why.AddThemeColorOverride("font_color", new Color(0.62f, 0.52f, 0.40f));
                     row.AddChild(why);
                 }
@@ -422,6 +482,25 @@ public partial class StoryBox : Control
         firstEnabled?.CallDeferred(Control.MethodName.GrabFocus);
     }
 
+    private void ClearChoices()
+    {
+        foreach (Node child in _choiceBox.GetChildren())
+        {
+            _choiceBox.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    private void ClearLog()
+    {
+        foreach (Node child in _log.GetChildren())
+        {
+            _log.RemoveChild(child);
+            child.QueueFree();
+        }
+        _active = null!;
+    }
+
     private void Finish()
     {
         Action done = _onDone ?? (() => { });
@@ -433,20 +512,17 @@ public partial class StoryBox : Control
     {
         Visible = false;
         _typing = false;
+        _hint.Visible = false;
+        _choiceBox.Visible = false;
+        _portrait.Visible = false;
+        _scrim.Visible = false;
+        ClearChoices();
+        ClearLog();
         _pages.Clear();
         _options = null;
-        _onPick = null;
         _onDone = null;
-        ClearChoices();
-    }
-
-    private void ClearChoices()
-    {
-        _choiceBox.Visible = false;
-        foreach (Node child in _choiceBox.GetChildren())
-        {
-            _choiceBox.RemoveChild(child);
-            child.QueueFree();
-        }
+        _onPick = null;
+        _index = 0;
+        _optionsShown = false;
     }
 }
