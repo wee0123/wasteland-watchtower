@@ -1,0 +1,568 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Shouwang;
+
+/// <summary>
+/// 游戏主界面：装配章节数据、节点执行器、横版场景、对话框、历史、调试台。
+/// </summary>
+public partial class GameScreen : Control
+{
+    private const string ChapterPath = "res://data/chapters/chap-1-shelter.json";
+
+    private ChapterData _chapter = null!;
+    private Flags _flags = new();
+    private ChapterRunner _runner = null!;
+    private WalkView _walk = null!;
+    private StoryBox _story = null!;
+    private BacklogPanel _backlog = null!;
+    private DebugConsole _console = null!;
+    private MapPanel _map = null!;
+    private ConfirmPanel _confirm = null!;
+    private TransitionLayer _transition = null!;
+    private Control _endingPanel = null!;
+    private Label _endingTitle = null!;
+    private Label _endingSub = null!;
+
+    private double _playTime;
+    private string _lastCheckpoint = "";
+    private string _lastLocationId = "";
+    private bool _smoke;
+    private bool _skipText;
+    private readonly HashSet<string> _smokeUsed = new();
+    private readonly HashSet<string> _visited = new();
+    private readonly HashSet<string> _confirmedNodes = new();
+
+    public event Action? BackToMenuRequested;
+
+    public override void _Ready()
+    {
+        // 关键：用 SetAnchorsAndOffsetsPreset。只调 SetAnchorsPreset 会保留当前矩形（此刻是 0×0），
+        // 于是 GameScreen 变成 0×0，锚在它上面的浮层（遮罩、点击接收器）全部失效。
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        try
+        {
+            _chapter = ChapterData.Load(ChapterPath);
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[GameScreen] 章节载入失败：{ex.Message}");
+            return;
+        }
+
+        BuildUi();
+        Rebind();
+    }
+
+    private void BuildUi()
+    {
+        _walk = new WalkView();
+        AddChild(_walk);
+        _walk.Interacted += OnInteracted;
+
+        _backlog = new BacklogPanel();
+        AddChild(_backlog);
+
+        _story = new StoryBox();
+        AddChild(_story);
+        _story.LineShown += (speaker, text) => _backlog.Add(speaker, text);
+
+        _console = new DebugConsole();
+        AddChild(_console);
+        _console.CommandSubmitted += OnCommand;
+
+        _map = new MapPanel();
+        AddChild(_map);
+
+        _confirm = new ConfirmPanel();
+        AddChild(_confirm);
+
+        _transition = new TransitionLayer();
+        AddChild(_transition);
+
+        var settingsBtn = new Button
+        {
+            Text = "设置",
+            Position = new Vector2(1552, 34),
+            Size = new Vector2(140, 48),
+            FocusMode = FocusModeEnum.None,
+        };
+        settingsBtn.AddThemeFontSizeOverride("font_size", 20);
+        settingsBtn.Pressed += () => SettingsRequested?.Invoke();
+        AddChild(settingsBtn);
+
+        var menuBtn = new Button
+        {
+            Text = "主界面",
+            Position = new Vector2(1712, 34),
+            Size = new Vector2(148, 48),
+            FocusMode = FocusModeEnum.None,
+        };
+        menuBtn.AddThemeFontSizeOverride("font_size", 20);
+        menuBtn.Pressed += () => BackToMenuRequested?.Invoke();
+        AddChild(menuBtn);
+
+        var hint = new Label
+        {
+            Text = "A / D 或 ← → 移动　E 交互　Tab 历史　` 调试台",
+            Position = new Vector2(60, 1032),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        hint.AddThemeFontSizeOverride("font_size", 16);
+        hint.AddThemeColorOverride("font_color", new Color(0.50f, 0.55f, 0.62f));
+        AddChild(hint);
+
+        _endingPanel = BuildEndingPanel();
+        AddChild(_endingPanel);
+    }
+
+    public event Action? SettingsRequested;
+
+    private Control BuildEndingPanel()
+    {
+        var root = new Control
+        {
+            Visible = false,
+            Position = Vector2.Zero,
+            Size = new Vector2(1920, 1080),
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+
+        var dim = new ColorRect
+        {
+            Color = new Color(0.02f, 0.03f, 0.04f, 0.95f),
+            Position = Vector2.Zero,
+            Size = new Vector2(1920, 1080),
+        };
+        root.AddChild(dim);
+
+        var box = new VBoxContainer
+        {
+            Position = new Vector2(360, 360),
+            Size = new Vector2(1200, 380),
+        };
+        box.AddThemeConstantOverride("separation", 22);
+        root.AddChild(box);
+
+        _endingTitle = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+        _endingTitle.AddThemeFontSizeOverride("font_size", 56);
+        _endingTitle.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
+        box.AddChild(_endingTitle);
+
+        _endingSub = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+        _endingSub.AddThemeFontSizeOverride("font_size", 22);
+        _endingSub.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.70f));
+        box.AddChild(_endingSub);
+
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 24);
+
+        var again = new Button { Text = "重新开始", CustomMinimumSize = new Vector2(240, 56), FocusMode = FocusModeEnum.None };
+        again.AddThemeFontSizeOverride("font_size", 22);
+        again.Pressed += BeginNew;
+        row.AddChild(again);
+
+        var back = new Button { Text = "回到主界面", CustomMinimumSize = new Vector2(240, 56), FocusMode = FocusModeEnum.None };
+        back.AddThemeFontSizeOverride("font_size", 22);
+        back.Pressed += () => BackToMenuRequested?.Invoke();
+        row.AddChild(back);
+
+        box.AddChild(row);
+        return root;
+    }
+
+    // ---------------- 流程 ----------------
+
+    private void Rebind()
+    {
+        _runner = new ChapterRunner(_chapter, _flags);
+
+        _runner.OnText = (node, pages) =>
+        {
+            if (_smoke) { SmokeNode(node); _runner.Continue(); return; }
+            if (_skipText) { _runner.Continue(); return; }
+
+            if (!string.IsNullOrEmpty(node.Confirm) && !_confirmedNodes.Contains(node.Id))
+            {
+                _walk.Active = false;
+                _confirm.Ask(node.Title, node.Confirm,
+                    () =>
+                    {
+                        _confirmedNodes.Add(node.Id);
+                        _story.ShowText(node.Title, pages, () => _runner.Continue());
+                    },
+                    () => _runner.AbortToLocation());
+                return;
+            }
+
+            if (node.Transition == "black")
+            {
+                _walk.Active = false;
+                _transition.FadeThrough(
+                    () => _story.ShowText(node.Title, pages, () => _runner.Continue()),
+                    outTime: 0.25f, inTime: 0.45f,
+                    hold: node.Hold > 0f ? node.Hold : 0.9f,
+                    caption: string.IsNullOrEmpty(node.Caption) ? node.Title : node.Caption);
+                return;
+            }
+
+            _walk.Active = false;
+            _story.ShowText(node.Title, pages, () => _runner.Continue());
+        };
+
+        _runner.OnDialogue = (node, lines) =>
+        {
+            if (_smoke) { SmokeNode(node); _runner.Continue(); return; }
+            _walk.Active = false;
+            _story.ShowDialogue(lines, _chapter.CharName, () => _runner.Continue());
+        };
+
+        _runner.OnOptions = (node, options) =>
+        {
+            if (_smoke)
+            {
+                SmokeNode(node);
+                GD.Print($"       选项 → {options[0].Id}");
+                _runner.Choose(options[0].Id);
+                return;
+            }
+            ShowOptionsNode(node, options);
+        };
+
+        _runner.OnEnterLocation = node =>
+        {
+            if (_smoke) { GD.Print($"[loc ] {node.Id}（{node.Title}）可交互 {_runner.ActiveInteractables().Count}"); }
+            EnterLocation(node);
+        };
+
+        _runner.OnEnding = (node, endingId) =>
+        {
+            _walk.Active = false;
+            SaveManager.Delete();
+            if (_smoke)
+            {
+                GD.Print($"[end ] {node.Id} → {endingId}");
+                GD.Print($"[flag] {_flags.Dump()}");
+                GetTree().Quit();
+                return;
+            }
+            _story.ShowText(node.Title, node.Content, () => ShowEnding(node));
+        };
+
+        _runner.OnCheckpoint = cp =>
+        {
+            _lastCheckpoint = cp;
+            SaveNow(cp);
+            _console?.Print($"[检查点] {cp}");
+        };
+    }
+
+    public void BeginNew()
+    {
+        SaveManager.Delete();
+        _flags = new Flags();
+        _flags.Define(_chapter.Flags);
+        _playTime = 0;
+        _lastCheckpoint = "";
+        _lastLocationId = "";
+        _visited.Clear();
+        _confirmedNodes.Clear();
+        _endingPanel.Visible = false;
+        _story.Close();
+        _map.Close();
+        Rebind();
+        _runner.Start();
+        _transition.FadeIn(0.6f);
+    }
+
+    public void Resume()
+    {
+        SaveData? save = SaveManager.Load();
+        if (save == null)
+        {
+            BeginNew();
+            return;
+        }
+
+        _flags = new Flags();
+        _flags.Define(_chapter.Flags);
+        _flags.ApplyPatch(save.Flags);
+        _playTime = save.PlayTimeSec;
+        _lastCheckpoint = save.CheckpointId;
+        _lastLocationId = "";
+        _visited.Clear();
+        _confirmedNodes.Clear();
+        _endingPanel.Visible = false;
+        _story.Close();
+        _map.Close();
+        Rebind();
+
+        if (!string.IsNullOrEmpty(save.NodeId) && _chapter.Get(save.NodeId) != null)
+        {
+            GD.Print($"[resume] 存档节点={save.NodeId} 检查点={save.CheckpointId} 时长={save.PlayTimeSec}s");
+            GD.Print($"[resume] flags={_flags.Dump()}");
+            _runner.EnterNode(save.NodeId);
+        }
+        else
+        {
+            GD.Print("[resume] 存档没有可用节点，从头开始");
+            _runner.Start();
+        }
+
+        _transition.FadeIn(0.5f);
+    }
+
+    /// <summary>调试用：直接跳节点。skipText=true 时把沿途文本快进掉。</summary>
+    public void JumpTo(string nodeId, bool skipText = false)
+    {
+        _skipText = skipText;
+        _story.Close();
+        _runner.EnterNode(nodeId);
+        _skipText = false;
+    }
+
+    /// <summary>调试用：直接显示某个结局的结算面板。</summary>
+    public void ShowEndingForDebug(string nodeId)
+    {
+        NodeDef? node = _chapter.Get(nodeId);
+        if (node == null) return;
+        CloseOverlaysForDebug();
+        _story.Close();
+        ShowEnding(node);
+    }
+
+    /// <summary>调试用：报告关键控件的实际尺寸（锚点算错会变成 0）。</summary>
+    public string DebugUiSizes()
+        => $"screen={Size} story={_story.Size} catcher={_story.CatcherSize} ending={_endingPanel.Size} map={_map.Size}";
+
+    /// <summary>调试用：清掉所有浮层（批量截图之间用）。</summary>
+    public void CloseOverlaysForDebug()
+    {
+        _confirm.Close();
+        _map.Close();
+        _story.Close();
+        _transition.Clear();
+        if (_endingPanel != null) _endingPanel.Visible = false;
+    }
+
+    /// <summary>调试用：直接压黑并停住（截转场用）。</summary>
+    public void ShowBlackForDebug(string caption = "黑屏切换场景：火花塔底")
+    {
+        _transition.ShowBlack(caption);
+    }
+
+    /// <summary>调试用：直接把地图打开（带上若干已探索场景）。</summary>
+    public void ShowMapForDebug()
+    {
+        _flags.SetBool("map_unlocked", true);
+        foreach (string id in new[] { "loc-guardroom", "loc-floor1", "loc-meeting", "loc-b1" })
+            _visited.Add(id);
+        _map.Configure(_chapter, _visited, "loc-floor1", _flags);
+        _map.Toggle();
+    }
+
+    /// <summary>调试用：把角色放到当前场景的比例位置。</summary>
+    public void SetPlayerRatio(float ratio) => _walk.SetPlayerRatio(ratio);
+
+    /// <summary>无头自检：不点 UI，沿主线和所有可交互物跑一遍，打印节点流与最终状态。</summary>
+    public void RunSmoke()
+    {
+        _smoke = true;
+        BeginNew();
+
+        for (int step = 0; step < 80 && !_runner.Finished; step++)
+        {
+            if (_runner.CurrentLocation == null)
+            {
+                GD.Print("[smoke] 没有当前场景，停止");
+                break;
+            }
+            List<InteractableDef> list = _runner.ActiveInteractables();
+            InteractableDef? pick = list.FirstOrDefault(i => !_smokeUsed.Contains(i.Id));
+            if (pick == null)
+            {
+                GD.Print("[smoke] 场景已无新交互，停止");
+                break;
+            }
+            _smokeUsed.Add(pick.Id);
+            GD.Print($"       交互 → {pick.Id}（{pick.Label}）");
+            _runner.Interact(pick);
+        }
+
+        if (!_runner.Finished)
+        {
+            GD.Print("[smoke] 未走到结局");
+            GD.Print($"[flag] {_flags.Dump()}");
+            GetTree().Quit();
+        }
+    }
+
+    private void SmokeNode(NodeDef node)
+    {
+        GD.Print($"[node] {node.Id}（{node.Type}）{node.Title}");
+    }
+
+    private void ShowOptionsNode(NodeDef node, List<OptionDef> options)
+    {
+        _walk.Active = false;
+        _story.ShowOptions(node.Title, options, id =>
+        {
+            if (!string.IsNullOrEmpty(node.Confirm))
+            {
+                OptionDef? opt = options.Find(o => o.Id == id);
+                string label = opt?.Text ?? id;
+                _confirm.Ask(node.Title, $"{node.Confirm}\n\n你的选择：{label}",
+                    () =>
+                    {
+                        _confirmedNodes.Add(node.Id);
+                        _runner.Choose(id);
+                    },
+                    () => ShowOptionsNode(node, options));
+                return;
+            }
+            _runner.Choose(id);
+        });
+    }
+
+    private void EnterLocation(NodeDef node)
+    {
+        bool changed = !string.IsNullOrEmpty(_lastLocationId) && _lastLocationId != node.LocationId;
+        _lastLocationId = node.LocationId;
+
+        void DoEnter()
+        {
+            _visited.Add(node.LocationId);
+            _map.Configure(_chapter, _visited, node.LocationId, _flags);
+            LocationDef? loc = _chapter.Location(node.LocationId);
+            var def = loc ?? new LocationDef { Name = string.IsNullOrEmpty(node.Title) ? "未知区域" : node.Title };
+            _walk.Setup(def, _runner.ActiveInteractables(), node.Title);
+            _walk.Active = true;
+            SaveNow(_lastCheckpoint);
+        }
+
+        // 换场景时淡出淡入；同一场景内（如返回探索）不闪
+        if (changed && !_smoke) _transition.FadeThrough(DoEnter);
+        else DoEnter();
+    }
+
+    private void OnInteracted(InteractableDef it)
+    {
+        bool ok = _runner.Interact(it);
+        if (!ok)
+        {
+            _walk.Active = true;
+            _console?.Print($"[交互未触发] {it.Id}（条件不满足或已用过）");
+        }
+    }
+
+    private void ShowEnding(NodeDef node)
+    {
+        _endingTitle.Text = node.Title;
+        _endingSub.Text = $"结局标识：{node.Ending}";
+        _endingPanel.Visible = true;
+    }
+
+    private void SaveNow(string checkpointId)
+    {
+        bool ok = SaveManager.Save(_chapter.Id, _runner?.Current?.Id ?? "", checkpointId ?? "",
+                                   (int)_playTime, _flags, out string error);
+        if (!ok) GD.PushWarning($"[GameScreen] 存档失败：{error}");
+    }
+
+    public override void _Process(double delta)
+    {
+        _playTime += delta;
+    }
+
+    // ---------------- 输入 ----------------
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+
+        switch (key.PhysicalKeycode)
+        {
+            case Key.Tab:
+                _backlog.Toggle();
+                GetViewport().SetInputAsHandled();
+                break;
+            case Key.Quoteleft:
+                _console.Toggle();
+                GetViewport().SetInputAsHandled();
+                break;
+            case Key.M:
+                if (_flags.GetBool("map_unlocked"))
+                {
+                    _map.Configure(_chapter, _visited, _runner.CurrentLocation?.LocationId ?? "", _flags);
+                    _map.Toggle();
+                }
+                else
+                {
+                    _console.Print("[地图] 还没拿到地图（先去公告栏）");
+                }
+                GetViewport().SetInputAsHandled();
+                break;
+            case Key.Escape:
+                if (_confirm.IsOpen) { GetViewport().SetInputAsHandled(); }
+                else if (_console.IsOpen) { _console.Toggle(); GetViewport().SetInputAsHandled(); }
+                else if (_map.IsOpen) { _map.Close(); GetViewport().SetInputAsHandled(); }
+                else if (_backlog.Visible) { _backlog.Toggle(); GetViewport().SetInputAsHandled(); }
+                break;
+        }
+    }
+
+    // ---------------- 调试命令 ----------------
+
+    private void OnCommand(string line)
+    {
+        string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return;
+
+        switch (parts[0].ToLowerInvariant())
+        {
+            case "help":
+                _console.Print("goto <nodeId>      跳到节点");
+                _console.Print("flags              打印全部状态");
+                _console.Print("set <key> <value>  改状态（true/false/数字/字符串）");
+                _console.Print("loc <nodeId>       跳到 location 节点");
+                _console.Print("node               打印当前节点");
+                break;
+
+            case "goto":
+            case "loc":
+                if (parts.Length < 2) { _console.Print("用法：goto <nodeId>"); break; }
+                _story.Close();
+                _runner.EnterNode(parts[1]);
+                _console.Print($"[跳转] {parts[1]}");
+                break;
+
+            case "flags":
+                _console.Print(_flags.Dump());
+                break;
+
+            case "node":
+                _console.Print($"当前节点 {_runner.Current?.Id}（{_runner.Current?.Type}）");
+                break;
+
+            case "set":
+                if (parts.Length < 3) { _console.Print("用法：set <key> <value>"); break; }
+                ApplyDebugFlag(parts[1], parts[2]);
+                _console.Print($"[设置] {parts[1]} = {parts[2]}");
+                break;
+
+            default:
+                _console.Print($"未知命令：{parts[0]}（help 查看）");
+                break;
+        }
+    }
+
+    private void ApplyDebugFlag(string key, string raw)
+    {
+        if (bool.TryParse(raw, out bool b)) _flags.SetBool(key, b);
+        else if (int.TryParse(raw, out int i)) _flags.SetInt(key, i);
+        else _flags.SetString(key, raw);
+    }
+}

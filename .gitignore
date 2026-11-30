@@ -1,0 +1,17 @@
+# Godot 生成物（不入库）
+.godot/
+export_credentials.cfg
+
+# 构建产物（约 180MB，走 Releases 或本地生成，不进仓库）
+build/
+dist/
+
+# .NET
+obj/
+bin/
+*.user
+*.suo
+
+# 调试临时文件
+.shot.png
+*.log

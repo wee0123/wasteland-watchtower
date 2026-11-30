@@ -1,0 +1,17 @@
+﻿id,scene_id,node_id,x,y,w,h,exclusive_group,visible_if,type,target_scene,label
+EX_ROOM_HALL,ROOM,,78,38,16,24,,,exit,HALL,走出房间
+HS_NOTICE,HALL,HS_NOTICE,8,26,20,30,,,hotspot,,看公告栏
+HS_DOOR,HALL,HS_DOOR,70,30,22,32,,,hotspot,,走到大门
+EX_HALL_B1,HALL,EX_TO_B1,4,74,16,18,,,exit,B1,下楼
+HS_POKER,B1,HS_POKER,8,18,20,26,,,hotspot,,打扑克牌的桌子
+HS_CHIPS,B1,HS_CHIPS,32,20,14,20,,,hotspot,,散落的筹码
+HS_TAPE,B1,HS_TAPE,50,18,18,24,,,hotspot,,一卷录音带
+HS_KITCHEN,B1,HS_KITCHEN,8,62,18,24,,,hotspot,,厨房
+HS_WAREHOUSE,B1,HS_WAREHOUSE,34,60,24,30,,,hotspot,,仓库
+EX_B1_CONTROL,B1,EX_TO_CONTROL,72,72,18,20,,看过仓库,exit,CONTROL,钻过密道
+EX_B1_HALL,B1,,78,8,14,14,,,exit,HALL,上楼
+HS_DYING,CONTROL,HS_DYING,22,28,26,36,,,hotspot,,生物仓与海报
+HS_SWITCH,CONTROL,HS_SWITCH,56,26,16,26,,,hotspot,,控制表盘
+HS_FILES,CONTROL,HS_FILES,74,58,20,26,,,hotspot,,显示屏上的文件
+HS_LEVER,CONTROL,HS_LEVER,56,60,14,18,,看过文件,exit,WASTELAND,拉动开关
+EX_CONTROL_B1,CONTROL,,6,80,14,14,,,exit,B1,原路返回

@@ -1,0 +1,484 @@
+{
+  "id": "chap-1-shelter",
+  "name": "第一章 避难所",
+  "start": "ch1-start",
+
+  "characters": {
+    "player": { "name": "主角" },
+    "ai": { "name": "导航AI" },
+    "shadow": { "name": "监管者" }
+  },
+
+  "locations": {
+    "loc-guardroom": { "name": "保安室", "bg": "", "width": 1.0, "area": "floor1", "area_name": "一层" },
+    "loc-floor1": { "name": "避难所一层", "bg": "", "width": 2.4, "area": "floor1", "area_name": "一层" },
+    "loc-meeting": { "name": "会议室", "bg": "", "width": 1.4, "area": "floor1", "area_name": "一层" },
+    "loc-lounge": { "name": "娱乐室", "bg": "", "width": 1.4, "area": "floor1", "area_name": "一层" },
+    "loc-b1": { "name": "地下一层", "bg": "", "width": 2.0, "area": "b1", "area_name": "地下一层" },
+    "loc-control": { "name": "地下二层控制室", "bg": "", "width": 1.6, "area": "b2", "area_name": "地下二层" }
+  },
+
+  "flags": {
+    "battery_taken": false,
+    "shadow_dead": false,
+    "energy_reserve": false,
+    "go_to_tower": false,
+    "map_unlocked": false,
+    "knows_identity": false,
+    "knows_coup": false,
+    "knows_experiment_log": false,
+    "left_shelter": false,
+    "battery_resolved": false,
+    "door_tried": false
+  },
+
+  "nodes": [
+    {
+      "id": "ch1-start",
+      "type": "start",
+      "title": "第一章开始",
+      "checkpoint": "cp_chapter_start",
+      "next": "ch1-wake"
+    },
+
+    {
+      "id": "ch1-wake",
+      "type": "event",
+      "title": "保安室：主角醒来",
+      "locationId": "loc-guardroom",
+      "content": [
+        "（房间的灯是黑的，只有电子屏幕上闪过蓝色的字体）",
+        "“系统供能不足百分之五。”\n“紧急情况推理十三：”\n“决断：唤醒目标。”",
+        "（短暂的黑屏之后，房间的灯微亮，主角从机器里醒来）\n系统：“导航AI已经下载到你的终端，欢迎来到2077年，牛仔。”\n主角自言自语：“2077年……”"
+      ],
+      "next": "ch1-guardroom"
+    },
+
+    {
+      "id": "ch1-guardroom",
+      "type": "location",
+      "title": "保安室",
+      "locationId": "loc-guardroom",
+      "enter_content": [
+        "你在保安室里。门是唯一出去的路径。"
+      ],
+      "interactables": [
+        { "id": "it-room-door", "label": "门", "x": 84, "target": "ch1-leave-room", "kind": "door" }
+      ]
+    },
+
+    {
+      "id": "ch1-leave-room",
+      "type": "event",
+      "title": "走出保安室的门",
+      "content": [
+        "主角走出房间，周围的陈设说明他在一个类似于避难所的机构里。"
+      ],
+      "next": "ch1-floor1"
+    },
+
+    {
+      "id": "ch1-floor1",
+      "type": "location",
+      "title": "避难所一层",
+      "locationId": "loc-floor1",
+      "enter_content": [
+        "（避难所的陈设并不杂乱，但是已经长久没有人打理了。）"
+      ],
+      "interactables": [
+        { "id": "it-gate-try", "label": "大门", "x": 90, "target": "ch1-try-door", "condition": "!battery_resolved", "kind": "door" },
+        { "id": "it-gate-open", "label": "大门", "x": 90, "target": "ch1-gate", "condition": "battery_resolved", "kind": "door" },
+        { "id": "it-notice", "label": "公告栏", "x": 16, "target": "ch1-lobby-items", "once": true, "set_flag": "map_unlocked", "kind": "look" },
+        { "id": "it-meeting", "label": "会议室", "x": 34, "target": "ch1-meeting", "kind": "door" },
+        { "id": "it-lounge", "label": "娱乐室", "x": 54, "target": "ch1-lounge", "kind": "door" },
+        { "id": "it-down", "label": "楼梯（向下）", "x": 6, "target": "ch1-goto-b1", "kind": "door" }
+      ]
+    },
+
+    {
+      "id": "ch1-try-door",
+      "type": "event",
+      "title": "尝试打开避难所的门",
+      "write": { "door_tried": true },
+      "content": [
+        "主角向右走发现避难所大门。",
+        "导航AI：“正在为您打开大门，错误，未能连接局域网。”\n导航AI：“重试：错误，未能连接局域网。”\n导航AI：“调试信息：控制室中有大门的手动开关。”"
+      ],
+      "next": "ch1-learn"
+    },
+
+    {
+      "id": "ch1-learn",
+      "type": "event",
+      "title": "得知需要前往地下二层开门",
+      "content": [
+        "（弹出任务框：任务 逃出生天 —— 前往控制室打开大门）",
+        "控制室在避难所的地下二层，但是通往地下二层的楼梯被人为地破坏了，玩家需要先探索地下一层。"
+      ],
+      "next": "ch1-floor1"
+    },
+
+    {
+      "id": "ch1-goto-b1",
+      "type": "event",
+      "title": "前往地下一层",
+      "content": [
+        "向左走，前往地下一层。主角向楼梯下移动。"
+      ],
+      "next": "ch1-camera"
+    },
+
+    {
+      "id": "ch1-camera",
+      "type": "event",
+      "title": "镜头转向角落里的尸体",
+      "content": [
+        "（镜头推到楼梯下方角落里干枯的尸体上，示意这里的人已经早就死光了。）"
+      ],
+      "next": "ch1-b1"
+    },
+
+    {
+      "id": "ch1-b1",
+      "type": "location",
+      "title": "地下一层",
+      "locationId": "loc-b1",
+      "enter_content": [
+        "避难所麻雀虽小，五脏俱全，有娱乐室，厨房，避难所成员卧室等区域。"
+      ],
+      "interactables": [
+        { "id": "it-stairs-left", "label": "左侧楼梯", "x": 8, "target": "ch1-stairs", "kind": "look" },
+        { "id": "it-stairs-east", "label": "东部楼梯", "x": 92, "target": "ch1-east", "kind": "door" },
+        { "id": "it-b1-items", "label": "杂物堆", "x": 48, "target": "ch1-b1-items", "once": true, "kind": "look" }
+      ]
+    },
+
+    {
+      "id": "ch1-stairs",
+      "type": "event",
+      "title": "左侧楼梯无法前往二层",
+      "content": [
+        "左侧楼梯被堵死。为了让玩家穿过整个一层，主角必须绕到东部楼梯。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-east",
+      "type": "event",
+      "title": "前往地下二层的东部楼梯",
+      "content": [
+        "主角穿过一层，从东部楼梯前往地下二层。"
+      ],
+      "next": "ch1-control"
+    },
+
+    {
+      "id": "ch1-control",
+      "type": "location",
+      "title": "地下二层控制室",
+      "locationId": "loc-control",
+      "checkpoint": "cp_enter_control",
+      "enter_content": [
+        "控制室的一侧是控制表盘，另一侧的生物仓里有一个奄奄一息的人。"
+      ],
+      "interactables": [
+        { "id": "it-pod", "label": "维生舱", "x": 28, "target": "ch1-shadow", "once": true, "kind": "talk" },
+        { "id": "it-terminal", "label": "终端", "x": 72, "target": "ch1-terminal", "kind": "look" }
+      ]
+    },
+
+    {
+      "id": "ch1-shadow",
+      "type": "dialogue",
+      "title": "维生舱里的监管者人影",
+      "lines": [
+        { "char": "shadow", "text": "你终于醒了。" },
+        { "char": "shadow", "text": "我的时间不多了……听我说完。" },
+        { "char": "shadow", "text": "没想到最后是你活了下来。救……救……" }
+      ],
+      "next": "ch1-info-shadow"
+    },
+
+    {
+      "id": "ch1-info-shadow",
+      "type": "event",
+      "title": "监管者告诉主角的信息",
+      "content": [
+        "奄奄一息的人用手指向控制室的海报，上面画着新西部大开发时的火花塔，火花塔散发着蓝色的强光。",
+        "火花塔采用三十年代突破的可控核聚变技术，为整个新西部大开发工程带来几乎源源不断的能源。",
+        "实验失败了，核冬天开始了；监管者的最后愿望，是复原火花塔。"
+      ],
+      "next": "ch1-battery"
+    },
+
+    {
+      "id": "ch1-battery",
+      "type": "decision",
+      "title": "能源电池",
+      "checkpoint": "cp_before_battery",
+      "confirm": "拿走电池后，维生舱里的人会死。这一步不可撤销。",
+      "content": [
+        "能源电池维持着维生舱。拿走它，人影就会死。"
+      ],
+      "options": [
+        {
+          "id": "opt-take",
+          "text": "拿走电池",
+          "target": "ch1-bf-take",
+          "write": { "battery_taken": true, "shadow_dead": true, "energy_reserve": true }
+        },
+        {
+          "id": "opt-leave",
+          "text": "不拿走",
+          "target": "ch1-bf-leave",
+          "write": { "battery_taken": false, "shadow_dead": false, "energy_reserve": false }
+        }
+      ]
+    },
+
+    {
+      "id": "ch1-bf-take",
+      "type": "butterfly",
+      "title": "蝴蝶效应：拿走了电池",
+      "content": [
+        "你拔下电池。维生舱的指示灯一格一格地暗下去。",
+        "人影没有挣扎，只是看着你，像是早就知道会这样。"
+      ],
+      "write": { "battery_resolved": true },
+      "next": "ch1-floor1"
+    },
+
+    {
+      "id": "ch1-bf-leave",
+      "type": "butterfly",
+      "title": "蝴蝶效应：没有拿走电池",
+      "content": [
+        "你把手收了回来。维生舱继续供能，人影的呼吸声重新稳住。",
+        "作为代价，之后你要消耗自己的能源。"
+      ],
+      "write": { "battery_resolved": true },
+      "next": "ch1-floor1"
+    },
+
+    {
+      "id": "ch1-gate",
+      "type": "event",
+      "title": "与大门互动",
+      "checkpoint": "cp_before_leave",
+      "confirm": "一旦离开，就不能再返回避难所。",
+      "content": [
+        "拉动开关，打开大门。",
+        "（任务：逃出生天，完成）",
+        "系统提示：一旦离开，就不能再返回避难所。"
+      ],
+      "next": "ch1-exit"
+    },
+
+    {
+      "id": "ch1-exit",
+      "type": "event",
+      "title": "打开避难所的门，离开避难所",
+      "write": { "left_shelter": true },
+      "content": [
+        "主角打开大门，离开生活了许久的避难所。",
+        "主角来到一片废土之上，风吹来戈壁滩特有的沙子。"
+      ],
+      "next": "ch1-boundary"
+    },
+
+    {
+      "id": "ch1-boundary",
+      "type": "event",
+      "title": "向左走会触发场景边界",
+      "content": [
+        "向左走会触发场景边界；向右走，火花塔逐渐出现在视野里。",
+        "随着主角从左向右走，一个和海报上一样的火花塔出现在屏幕里。\n镜头拉远将整个火花塔变成画面主体。",
+        "“要听从那个垂死之人的意见去重启火花塔吗？”"
+      ],
+      "next": "ch1-tower"
+    },
+
+    {
+      "id": "ch1-tower",
+      "type": "decision",
+      "title": "是否前往火花塔",
+      "options": [
+        { "id": "opt-stay", "text": "不前往", "target": "ch1-end-stay", "write": { "go_to_tower": false } },
+        { "id": "opt-go", "text": "前往火花塔", "target": "ch1-tower-base", "write": { "go_to_tower": true } }
+      ]
+    },
+
+    {
+      "id": "ch1-end-stay",
+      "type": "ending",
+      "title": "结局一：置身事外",
+      "ending": "ending_walk_away",
+      "content": [
+        "火花塔可能很重要，但你当然清楚，这和你的个人福祉很难扯上什么关系。所以你转过身，把那座不再发光的旧日灯塔抛在脑后。风从戈壁滩上刮过来，沙子打在你的牛仔帽上，你没有再回头。",
+        "你沿着来时的路走，避难所张开的圆形门像一张大嘴想要吞噬天与地。你无视他，转身离开了这个伤心之地。",
+        "有一天远方传来一声低沉的轰鸣，倒塌的是火花塔还是某种崇高的理想，你不愿意去分辨。",
+        "后来，废土上多了一个不接活儿的机器人牛仔。有人说他见过西部大开发时的盛景，也有人说那只是零件老化造成的梦呓。",
+        "你不在意闲人的评价，就像你不在意那座旧日遗骸一样，你只是漫无目的地游逛在废土上，偶尔嚼几块干电池。说你过得不错的人说对了，你当然活得很好——你一直都很清楚，怎样才对自己最好。"
+      ]
+    },
+
+    {
+      "id": "ch1-tower-base",
+      "type": "event",
+      "title": "火花塔底",
+      "transition": "black",
+      "caption": "黑屏切换场景：火花塔底",
+      "hold": 1.0,
+      "content": [
+        "（黑屏切换场景：火花塔底。）"
+      ],
+      "next": "ch1-part1-end"
+    },
+
+    {
+      "id": "ch1-part1-end",
+      "type": "ending",
+      "title": "第一部分结束",
+      "ending": "chapter_end",
+      "content": [
+        "第一章到此结束。下一部分从火花塔开始。"
+      ]
+    },
+
+    {
+      "id": "ch1-lobby-items",
+      "type": "event",
+      "title": "公告栏",
+      "write": { "map_unlocked": true },
+      "content": [
+        "置顶红头文件1：《关于避难所三十天封闭测试的说明》——2026年12月6日",
+        "置顶红头文件2：《关于封闭测试时间延长的公告》——2027年1月6日",
+        "置顶红头文件3（已经被涂满了脏话）：《保持信心，封闭不会永远持续》——2027年3月6日",
+        "避难所通讯：《避难所中的新年新气象》——2027年2月6日",
+        "避难所通讯：《警惕！以下为谣言！》——2027年5月12日"
+      ],
+      "next": "ch1-map"
+    },
+
+    {
+      "id": "ch1-map",
+      "type": "event",
+      "title": "地图系统开放",
+      "content": [
+        "（公告栏上贴着一张避难所平面图。你把它收了起来。）\n地图系统已开放。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-meeting",
+      "type": "location",
+      "title": "会议室",
+      "locationId": "loc-meeting",
+      "enter_content": [
+        "会议室里摆着一张长桌，桌上散着文件和一台旧终端。"
+      ],
+      "interactables": [
+        { "id": "it-meeting-papers", "label": "纸张", "x": 32, "target": "ch1-meeting-info", "once": true, "kind": "look" },
+        { "id": "it-meeting-pc", "label": "电脑", "x": 62, "target": "ch1-meeting-items", "once": true, "kind": "look" },
+        { "id": "it-meeting-back", "label": "回到一层", "x": 4, "target": "ch1-floor1", "kind": "door" }
+      ]
+    },
+
+    {
+      "id": "ch1-meeting-info",
+      "type": "event",
+      "title": "会议室中得到的信息",
+      "write": { "knows_identity": true },
+      "content": [
+        "纸张上是一份人事档案。照片磨损了，但编号还看得清：C-18 号避难所，机械保安。",
+        "你低头看自己的手。关节处有编号，被磨掉了大半。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-meeting-items",
+      "type": "event",
+      "title": "会议室的可互动物品",
+      "content": [
+        "终端开着，屏幕上还停在一半的实验界面。",
+        "【待补】会议室的电脑内容。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-lounge",
+      "type": "location",
+      "title": "娱乐室",
+      "locationId": "loc-lounge",
+      "enter_content": [
+        "娱乐室的桌游筹码四处散落，唯一能够辨识出的是最后曾经有几个人在桌上打过扑克牌，扑克牌已经被血浸透了。"
+      ],
+      "interactables": [
+        { "id": "it-lounge-pc", "label": "电脑", "x": 38, "target": "ch1-lounge-info", "once": true, "kind": "look" },
+        { "id": "it-lounge-tape", "label": "磁带", "x": 66, "target": "ch1-lounge-items", "once": true, "kind": "look" },
+        { "id": "it-lounge-back", "label": "回到一层", "x": 4, "target": "ch1-floor1", "kind": "door" }
+      ]
+    },
+
+    {
+      "id": "ch1-lounge-info",
+      "type": "event",
+      "title": "娱乐室中得到的信息",
+      "write": { "knows_coup": true },
+      "content": [
+        "电脑里留着几封没发出去的邮件。有人在计划一场政变，也有人在问机器保安为什么被关掉。",
+        "最后一封只有一行：“他们都以为自己在执行秩序。”"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-lounge-items",
+      "type": "event",
+      "title": "娱乐室的可互动物品",
+      "content": [
+        "在娱乐室还能找到一卷录音带，这卷录音带记录了在避难所最后时间里，几个成员用自己的身体当筹码打赌。",
+        "赌输的人将自己作为食物交给赌赢的人。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-b1-items",
+      "type": "event",
+      "title": "地下一层可交互物品",
+      "content": [
+        "【待补】地下一层的可互动物品。"
+      ],
+      "next": ""
+    },
+
+    {
+      "id": "ch1-terminal",
+      "type": "event",
+      "title": "控制室终端：实验日志",
+      "content": [
+        "控制表盘的显示屏上有如下文件。",
+        "《C-18号避难所的实验日志》——2024年12月6日"
+      ],
+      "next": "ch1-log-info"
+    },
+
+    {
+      "id": "ch1-log-info",
+      "type": "event",
+      "title": "实验日志的信息",
+      "write": { "knows_experiment_log": true },
+      "content": [
+        "实验日志中提到了实验的名字，“丰裕悖论”，旨在研究人类在食物缺乏情况下的决策方式，整个实验都由一个中心人工智能进行控制。",
+        "实验失败了，因为直到人们互相分食并且死光，也没有人反抗AI。如同中世纪的女巫狩猎一样，人们为了维护集体的幻觉狩猎异见者。",
+        "《关于开放C-18号避难所AI系统的通知》——2029年7月11日\n“现在只要拉动控制室的手动开关就可以打开大门了。尽管我们并不建议您这样做。”"
+      ],
+      "next": ""
+    }
+  ]
+}

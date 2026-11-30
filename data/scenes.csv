@@ -1,0 +1,8 @@
+﻿id,name,bg,initial_visible,sort,entry_node
+ROOM,苏醒的房间,,true,1,N_WAKE
+HALL,避难所大厅,,false,2,N_HALL_ENTER
+B1,地下一层,,false,3,N_B1_ENTER
+CONTROL,控制室,,false,4,
+WASTELAND,废土,,false,5,N_WASTE
+TOWER,火花塔,,false,6,N_TOWER_TODO
+ENDING,结局,,false,99,
